@@ -19,6 +19,8 @@
   "pdf.toolbar": "Ovládanie prehliadača PDF",
   "pdf.sidebarShow": "Zobraziť bočný panel",
   "pdf.sidebarHide": "Skryť bočný panel",
+  "pdf.showControls": "Ovládanie PDF",
+  "pdf.hideControls": "Zbaliť ovládanie PDF",
   "pdf.pageGroup": "Navigácia medzi stranami",
   "pdf.prevPage": "Predchádzajúca strana",
   "pdf.nextPage": "Nasledujúca strana",

@@ -19,6 +19,8 @@
   "pdf.toolbar": "Bedienelemente des PDF-Viewers",
   "pdf.sidebarShow": "Seitenleiste anzeigen",
   "pdf.sidebarHide": "Seitenleiste ausblenden",
+  "pdf.showControls": "PDF-Steuerung",
+  "pdf.hideControls": "PDF-Steuerung einklappen",
   "pdf.pageGroup": "Seitennavigation",
   "pdf.prevPage": "Vorherige Seite",
   "pdf.nextPage": "Nächste Seite",

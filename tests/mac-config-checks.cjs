@@ -27,7 +27,7 @@ const DOC_FILE = 'docs/MAC_VALIDATION.md';
 const SMOKE_FILE = 'scripts/mac-smoke.cjs';
 const SELF_FILE = 'tests/mac-config-checks.cjs';
 // The only negation the Mac "files" list may add to the package.json list; see the header of the config file.
-const ALLOWED_NEGATIONS = ['!node_modules/@napi-rs/**', '!node_modules/!(fflate)/**/*'];
+const ALLOWED_NEGATIONS = ['!node_modules/@napi-rs/**', '!node_modules/!(fflate|@modelcontextprotocol|zod|ajv|ajv-formats|fast-deep-equal|fast-uri|json-schema-traverse|require-from-string|zod-to-json-schema|content-type)/**/*'];
 
 // The pinned electron-builder resolves its own YAML parser and schema validator; nothing is added to the project.
 function builderTools() {
@@ -203,8 +203,12 @@ test('static: the @napi-rs exclusion is safe - no shipped runtime code can requi
     }
   }
   assert.ok(packageJson.dependencies.fflate, 'fflate (required by electron/documents.cjs) is a production dependency and is not excluded');
-  // fflate is the one node_modules package the packaged code needs (electron/documents.cjs); it is included by name before the negations.
-  assert.deepEqual(macConfig.files.filter((pattern) => !pattern.startsWith('!') && /fflate/.test(pattern)), ['node_modules/fflate/**/*'], 'fflate is the one node_modules package included, by name');
+  // The MCP server uses the official SDK and its direct runtime dependencies; other node_modules packages stay excluded.
+  assert.deepEqual(macConfig.files.filter(pattern => pattern.startsWith('node_modules/')), [
+    'node_modules/fflate/**/*', 'node_modules/@modelcontextprotocol/sdk/**/*', 'node_modules/zod/**/*', 'node_modules/ajv/**/*',
+    'node_modules/ajv-formats/**/*', 'node_modules/fast-deep-equal/**/*', 'node_modules/fast-uri/**/*',
+    'node_modules/json-schema-traverse/**/*', 'node_modules/require-from-string/**/*', 'node_modules/zod-to-json-schema/**/*', 'node_modules/content-type/**/*',
+  ], 'only fflate and the MCP SDK dependency closure are included');
 });
 
 test('static: the mac job builds the unsigned arm64 zip inside the release workflow, read-only, with the pinned SHAs of the Windows build', () => {

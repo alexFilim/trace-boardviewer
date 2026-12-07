@@ -4,7 +4,7 @@ import { createFakeDesktop } from '../app/testing';
 import { LANGUAGES, catalogs, translate } from './i18n';
 import type { Language } from './i18n';
 import {
-  SUPPORT_BUTTON_FAILED_KEY, SUPPORT_BUTTON_KEY, SUPPORT_LINK_IDS, SUPPORT_NOTICE_KEYS, SUPPORT_NOTICE_OPT_OUT, WEB_SUPPORT_LINKS,
+  SUPPORT_BUTTON_FAILED_KEY, SUPPORT_BUTTON_KEY, SUPPORT_LINK_IDS, SUPPORT_NOTICE_KEYS, SUPPORT_NOTICE_OPT_IN, WEB_SUPPORT_LINKS,
   claimSupportNotice, closesOnBackdrop, createBackdropDismisser, createSupportLinkRequester, isSupportLinkId, openFixedLink, openSupportLinkInBrowser,
   resetSupportNoticeLaunch, resolveSupportLinkOpener, supportNoticeAllowed, postponeSupportNotice, SUPPORT_REMINDER_INTERVAL_MS,
 } from './support-notice';
@@ -69,7 +69,7 @@ describe('once per launch', () => {
     expect(claimSupportNotice(500 + SUPPORT_REMINDER_INTERVAL_MS)).toBe(true);
   });
 
-  it('a new launch (fresh module state) shows the notice again: there is no "do not show again" memory', () => {
+  it('claim state is module-local and a fresh launch starts with no claim', () => {
     expect(claimSupportNotice()).toBe(true);
     resetSupportNoticeLaunch();
     expect(claimSupportNotice()).toBe(true);
@@ -78,11 +78,12 @@ describe('once per launch', () => {
     expect(source).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/);
   });
 
-  it('only the explicit QA flag "off" on the global scope suppresses the notice (it is never persisted)', () => {
-    expect(supportNoticeAllowed({})).toBe(true);
-    expect(supportNoticeAllowed({ [SUPPORT_NOTICE_OPT_OUT]: 'off' })).toBe(false);
-    for (const value of [true, false, 'on', 'OFF', 0, null, undefined, 'no']) expect(supportNoticeAllowed({ [SUPPORT_NOTICE_OPT_OUT]: value }), String(value)).toBe(true);
-    expect(supportNoticeAllowed()).toBe(true); // the vitest global has no flag
+  it('automatic reminders are disabled unless an explicit QA opt-in is set (never persisted)', () => {
+    expect(supportNoticeAllowed({})).toBe(false);
+    expect(supportNoticeAllowed({ [SUPPORT_NOTICE_OPT_IN]: 'on' })).toBe(true);
+    expect(supportNoticeAllowed({ [SUPPORT_NOTICE_OPT_IN]: 'off' })).toBe(false);
+    for (const value of [true, false, 'OFF', 0, null, undefined, 'no']) expect(supportNoticeAllowed({ [SUPPORT_NOTICE_OPT_IN]: value }), String(value)).toBe(false);
+    expect(supportNoticeAllowed()).toBe(false); // the vitest global has no opt-in
   });
 });
 

@@ -1,8 +1,8 @@
-import { Layers2, Minus, Plus, RotateCw, Route, Ruler, Scan, StickyNote, Tags, X } from 'lucide-react';
-import type { RefObject } from 'react';
+import { Database, Layers2, Minus, Plus, RotateCw, Route, Ruler, Scan, StickyNote, Tags, X } from 'lucide-react';
+import { useEffect, useState, type RefObject } from 'react';
 import type { WorkspaceApi } from '../../app/api';
 import type { SearchRow } from '../../lib/crossprobe';
-import type { AppSettings, ViewCommand, ViewSide } from '../../lib/types';
+import type { AppSettings, BoardObdataField, ViewCommand, ViewSide } from '../../lib/types';
 import BoardCanvas from '../BoardCanvas';
 import type { BoardCamera } from '../board-camera';
 import { indexOfState } from './model';
@@ -11,6 +11,8 @@ import { LiveMeasurement, LiveRotation, LiveZoom } from './StatusBar';
 import { Tool } from './ui';
 import { useUi } from './ui-context';
 import './workspace.css';
+
+const OBDATA_FIELDS: readonly BoardObdataField[] = ['value', 'package', 'manufacturer', 'rating', 'misc', 'status'];
 
 export interface BoardPaneProps {
   api: WorkspaceApi;
@@ -41,9 +43,12 @@ export function BoardPane(props: BoardPaneProps) {
   const board = state.board!;
   const index = indexOfState(state)!;
   const { selection } = state;
-  return <main className="canvas-pane" aria-label={t('canvas.region')} data-testid="board-pane">
+  const [obdataField, setObdataField] = useState<BoardObdataField | null>(null);
+  useEffect(() => setObdataField(null), [board]);
+  const obdataFields = OBDATA_FIELDS.filter(field => board.components.some(component => component.obdata?.[field]));
+  return <main className="canvas-pane" aria-label={t('canvas.region')} data-testid="board-pane" data-obdata-field={obdataField ?? undefined}>
     <BoardCanvas board={board} index={index} side={side} selectedComponentId={selection.componentId} selectedPinId={selection.pinId} selectedNet={netVisible ? selection.net : null} showLabels={settings.showLabels} showConnections={settings.showConnections}
-      measureMode={measure} viewCommand={viewCommand} initialCamera={initialCamera} onCameraRestore={onCameraRestore} onCameraChange={onCameraChange} theme={theme} motion={settings.motion} language={language} onSelectComponent={onSelectComponent} onSelectPin={onSelectPin} onStatusChange={statusStore.publish} />
+      obdataField={obdataField} measureMode={measure} viewCommand={viewCommand} initialCamera={initialCamera} onCameraRestore={onCameraRestore} onCameraChange={onCameraChange} theme={theme} motion={settings.motion} language={language} onSelectComponent={onSelectComponent} onSelectPin={onSelectPin} onStatusChange={statusStore.publish} />
     <div className="canvas-top"><div className="side-switch" aria-label={t('canvas.sideSwitch')}><button type="button" aria-pressed={side === 'top'} data-testid="side-top" onClick={() => onSide('top')}><Layers2 size={15} />{t('side.top')}</button><button type="button" aria-pressed={side === 'bottom'} data-testid="side-bottom" onClick={() => onSide('bottom')}>{t('side.bottom')}</button></div>
       <div className="canvas-meta"><span data-testid="side-label">{t(side === 'top' ? 'canvas.sideLabelTop' : 'canvas.sideLabelBottom')}</span><LiveRotation store={statusStore} /><span>2D</span></div></div>
     {focusLayout && <FocusSearch api={api} inputRef={searchRef} onActivated={onSearchActivated} />}
@@ -51,7 +56,16 @@ export function BoardPane(props: BoardPaneProps) {
     {focusLayout && recentSelections.length > 0 && <div className="quick-parts">{recentSelections.map(id => { const c = index.componentById.get(id); return c && <button type="button" key={id} className={'quick-part mono' + (id === selection.componentId ? ' selected' : '')} onClick={() => onLocate(id)}>{c.ref}</button>; })}</div>}
     <div className="canvas-bottom">
       <div className="tool-group"><Tool label={t('tool.zoomOut')} shortcut="−" onClick={() => command('zoom-out')}><Minus size={16} /></Tool><LiveZoom store={statusStore} /><Tool label={t('tool.zoomIn')} shortcut="+" onClick={() => command('zoom-in')}><Plus size={16} /></Tool><span className="tool-divider" /><Tool label={t('tool.fit')} shortcut="F" testId="fit-tool" onClick={() => command('fit')}><Scan size={16} /></Tool><Tool label={t('tool.rotate')} shortcut="R" onClick={() => command('rotate')}><RotateCw size={16} /></Tool></div>
-      <div className="tool-group canvas-secondary-tools"><Tool label={t('tool.netHighlight')} active={netVisible && !!selection.net} disabled={!selection.net} onClick={() => onNetVisible(!netVisible)}><Route size={16} /></Tool><Tool label={t('tool.measure')} shortcut="M" testId="measure-tool" active={measure} onClick={() => onMeasure(!measure)}><Ruler size={16} /></Tool><Tool label={t('tool.labels')} shortcut="L" active={settings.showLabels} onClick={() => onSettings({ showLabels: !settings.showLabels })}><Tags size={16} /></Tool><Tool label={t('common.note')} shortcut="N" testId="note-tool-canvas" disabled={!selection.componentId} active={hasNote} onClick={onEditNote}><StickyNote size={16} /></Tool></div>
+      <div className="tool-group canvas-secondary-tools"><Tool label={t('tool.netHighlight')} active={netVisible && !!selection.net} disabled={!selection.net} onClick={() => onNetVisible(!netVisible)}><Route size={16} /></Tool><Tool label={t('tool.measure')} shortcut="M" testId="measure-tool" active={measure} onClick={() => onMeasure(!measure)}><Ruler size={16} /></Tool><details className={'canvas-obdata-menu' + (obdataField ? ' active' : '')} data-testid="obdata-view-menu">
+        <summary aria-label={t('board.obdataView')} title={t('board.obdataView')}><Database size={16} aria-hidden="true" /></summary>
+        <div className="canvas-obdata-options" role="menu" aria-label={t('board.obdataView')}>
+          {obdataFields.length ? <>
+            <span>{t('board.obdataView')}</span>
+            <button type="button" role="menuitemradio" data-testid="obdata-view-none" aria-checked={obdataField === null} onClick={() => setObdataField(null)}>{t('board.obdataReferences')}</button>
+            {obdataFields.map(field => <button key={field} type="button" role="menuitemradio" data-testid={`obdata-field-${field}`} aria-checked={obdataField === field} onClick={() => { setObdataField(field); const menu = document.querySelector<HTMLDetailsElement>('[data-testid="obdata-view-menu"]'); if (menu) menu.open = false; }}>{t(`board.obdataField.${field}`)}</button>)}
+          </> : <span className="canvas-obdata-empty">{t('board.obdataEmpty')}</span>}
+        </div>
+      </details><Tool label={t('tool.labels')} shortcut="L" active={settings.showLabels} onClick={() => onSettings({ showLabels: !settings.showLabels })}><Tags size={16} /></Tool><Tool label={t('common.note')} shortcut="N" testId="note-tool-canvas" disabled={!selection.componentId} active={hasNote} onClick={onEditNote}><StickyNote size={16} /></Tool></div>
     </div>
   </main>;
 }

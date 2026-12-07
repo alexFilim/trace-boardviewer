@@ -1,6 +1,7 @@
 'use strict';
 
 const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, shell } = require('electron');
+const { randomBytes } = require('node:crypto');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
@@ -28,6 +29,7 @@ const { createBoardStore } = require('./library/board-store.cjs');
 const { DIRECTORY_SEGMENTS: LIBRARY_DEVICE_SEGMENTS } = require('./library/corrections-store.cjs');
 const { createExportTemporaries } = require('./export-temporaries.cjs');
 const { applicationMenuTemplate } = require('./app-menu.cjs');
+const { startMcpServer } = require('./mcp-server.cjs');
 
 // Bounds for one board file (the primary and every companion sidecar together). The general bound is shared with the formats
 // code through shared/import-limits.json; the native Allegro bound applies only to a file whose header carries the Allegro marker.
@@ -131,6 +133,10 @@ function familyLabel(name) {
   }
 }
 let mainWindow = null;
+let mcpService = null;
+let mcpRequestId = 0;
+const mcpPending = new Map();
+const MCP_PORT = 43871;
 let config = { version: 1, settings: { ...DEFAULT_SETTINGS, language: locale }, recentBoards: [] };
 // One queued atomic store for the settings, the notes and the workspaces: a single shutdown gate
 // (B01) covers every write.
@@ -917,6 +923,54 @@ function handle(channel, callback) {
   });
 }
 
+async function mcpToken() {
+  const filename = path.join(app.getPath('userData'), 'mcp-token');
+  try {
+    const saved = fsSync.readFileSync(filename, 'utf8').trim();
+    if (/^[a-f0-9]{64}$/i.test(saved)) {
+      try { await fs.chmod(filename, 0o600); } catch { /* Windows uses the profile directory ACL. */ }
+      return saved;
+    }
+  } catch { /* Create the profile secret below. */ }
+  const token = randomBytes(32).toString('hex');
+  await fs.mkdir(path.dirname(filename), { recursive: true, mode: 0o700 });
+  await fs.writeFile(filename, `${token}\n`, { mode: 0o600 });
+  try { await fs.chmod(filename, 0o600); } catch { /* Windows uses the profile directory ACL. */ }
+  return token;
+}
+
+function askRendererMcp(request) {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading()) return Promise.reject(new Error('TRACE Boardviewer is not ready.'));
+  const id = ++mcpRequestId;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { mcpPending.delete(id); reject(new Error('TRACE Boardviewer did not answer the MCP request.')); }, 15000);
+    mcpPending.set(id, { resolve, reject, timer });
+    mainWindow.webContents.send('trace:mcp-request', { id, ...request });
+  });
+}
+
+async function mcpOperation(operation, args) {
+  const result = await askRendererMcp({ operation, args });
+  if (operation !== 'screenshot') return result;
+  if (!mainWindow || mainWindow.isDestroyed()) throw new Error('TRACE Boardviewer window is not available.');
+  const image = await mainWindow.webContents.capturePage(result.rect);
+  return { mimeType: 'image/png', data: image.toPNG().toString('base64') };
+}
+
+async function startTraceMcp() {
+  // The dev app is launched through Vite. Headless Electron harnesses also load main.cjs,
+  // but must not bind the user's fixed MCP port or create a profile token. Packaged QA
+  // launches opt in explicitly because they run an unpackaged test build.
+  if (!app.isPackaged && !process.env.VITE_DEV_SERVER_URL && process.env.TRACE_ENABLE_MCP !== '1') return;
+  try {
+    const token = await mcpToken();
+    mcpService = await startMcpServer({ token, port: MCP_PORT, invoke: mcpOperation });
+  } catch (error) {
+    mcpService = null;
+    console.warn('TRACE: the local MCP server could not start:', error.message);
+  }
+}
+
 // A new renderer intent or external open makes every older external delivery obsolete, including
 // those still waiting for read budget.
 function supersedeDeliveries() {
@@ -1299,6 +1353,15 @@ async function noticePendingOpens(launched) {
 }
 
 function installIpc() {
+  ipcMain.on('trace:mcp-response', (event, id, result) => {
+    if (!trustedSender(event) || !Number.isSafeInteger(id)) return;
+    const pending = mcpPending.get(id);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    mcpPending.delete(id);
+    if (result?.error) pending.reject(new Error(String(result.error).slice(0, 500)));
+    else pending.resolve(result?.value);
+  });
   // A file dropped onto the window: the preload asks synchronously (sendSync) so that the grant is in place before the renderer reads it.
   ipcMain.on('trace:grant-dropped', (event, filename) => {
     if (trustedSender(event)) grants.grant(filename, 'drop');
@@ -1354,6 +1417,7 @@ function installIpc() {
   });
   handle('trace:recent-boards', () => config.recentBoards.map((item) => ({ ...item })));
   handle('trace:get-settings', () => { configStale = false; return { ...config.settings }; }); // the renderer read the settings it holds now
+  handle('trace:get-mcp-info', () => ({ running: Boolean(mcpService), command: mcpService ? `codex mcp add trace-boardviewer --url ${mcpService.url}` : null }));
   // The stored language before the first paint (TB-041): the preload asks synchronously, so the window's first frame is in the saved language.
   // Only the language string is answered, and only to the app's own window.
   ipcMain.on('trace:initial-language', (event) => { event.returnValue = trustedSender(event) ? savedLanguage : null; });
@@ -1829,6 +1893,7 @@ if (!singleInstance) {
     installIpc();
     void getExportTemporaries().sweep(); // the export temporaries of a writer that is gone (electron/export-temporaries.cjs)
     installSession();
+    await startTraceMcp();
     createWindow();
     windowsAllowed = true;
     void noticePendingOpens(launched);

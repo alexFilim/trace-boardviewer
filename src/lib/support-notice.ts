@@ -1,7 +1,7 @@
 import type { MessageKey } from './i18n';
 
 /**
- * Support notice: a short, skippable reminder at startup and once per hour while the app is in use. This module is the pure part:
+ * Support dialog: a short, skippable panel that can be opened manually; automatic reminders are disabled by default. This module is the pure part:
  * the link ids, the reminder claim, the copy keys and the way a link request is made. The dialog itself is
  * src/components/SupportNotice.tsx; the links themselves are constants of the MAIN process (electron/main.cjs, channel
  * 'trace:open-support-link'): the renderer sends an id, never a URL. Bug reports use the local form.
@@ -75,13 +75,12 @@ export function resetSupportNoticeLaunch(): void {
 }
 
 /**
- * QA hook: automated UI scripts that click through the shell set `window.__TRACE_SUPPORT_NOTICE__ = 'off'` before the page starts
- * (for example with Playwright's addInitScript). It is a plain global: it is not stored anywhere, so it can never turn into a
- * "do not show again" switch for a user.
+ * Automatic reminders are disabled by default. UI QA may opt in by setting `window.__TRACE_SUPPORT_NOTICE__ = 'on'` before the page starts.
+ * It is a plain global and is not stored; the support button can still open the dialog on request.
  */
-export const SUPPORT_NOTICE_OPT_OUT = '__TRACE_SUPPORT_NOTICE__';
+export const SUPPORT_NOTICE_OPT_IN = '__TRACE_SUPPORT_NOTICE__';
 export function supportNoticeAllowed(scope: object = globalThis): boolean {
-  return (scope as Record<string, unknown>)[SUPPORT_NOTICE_OPT_OUT] !== 'off';
+  return (scope as Record<string, unknown>)[SUPPORT_NOTICE_OPT_IN] === 'on';
 }
 
 /**

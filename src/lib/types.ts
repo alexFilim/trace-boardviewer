@@ -9,6 +9,8 @@ import type { StepName } from './library/devices/catalogue';
 export type { Language, ParseIssue };
 export type BoardSide = 'top' | 'bottom' | 'both';
 export type ViewSide = 'top' | 'bottom';
+export type BoardObdataField = 'value' | 'package' | 'manufacturer' | 'rating' | 'misc' | 'status';
+export type BoardObdata = Partial<Record<BoardObdataField, string>>;
 export interface Point { x: number; y: number }
 export interface Bounds { minX: number; minY: number; maxX: number; maxY: number }
 export interface BoardPin extends Point {
@@ -36,6 +38,8 @@ export interface BoardComponent {
   refGenerated?: true;
   value: string;
   package: string;
+  /** Optional per-reference fields from a same-stem OpenBoardData sidecar. */
+  obdata?: BoardObdata;
   side: BoardSide;
   bounds: Bounds;
   position: Point;
@@ -207,6 +211,7 @@ export interface TraceDesktop {
   /** The language saved in the settings, known before the first paint (null when none is saved). The renderer starts in it (TB-041). */
   readonly initialLanguage?: string | null;
   getSettings(): Promise<AppSettings>;
+  getMcpInfo?(): Promise<{ running: boolean; command: string | null }>;
   saveSettings(settings: AppSettings): Promise<void>;
   getNotes(boardKey: string): Promise<BoardNote[]>;
   saveNotes(boardKey: string, notes: BoardNote[]): Promise<void>;
@@ -226,6 +231,8 @@ export interface TraceDesktop {
   onOpenFailed?(listener: (message: string) => void): () => void;
   /** Main process asks the renderer to write its pending (debounced) state before the window closes or the app quits; the bridge answers when every listener settled. Optional: an older preload or the browser build lacks it. */
   onFlushRequest?(listener: () => Promise<void> | void): () => void;
+  /** Private main-to-renderer commands from the authenticated local MCP server. */
+  onMcpRequest?(listener: (request: { operation: string; args: Record<string, unknown> }) => unknown | Promise<unknown>): () => void;
   /** Persisted workspace manifest of one board (null when none was saved); validated natively, bounded, never attached to another board. */
   loadPhotoAlignment?(path: string, key: string): Promise<import('./photo-alignment').AlignmentFile | null>;
   savePhotoAlignment?(path: string, key: string, record: import('./photo-alignment').AlignmentFile): Promise<void>;

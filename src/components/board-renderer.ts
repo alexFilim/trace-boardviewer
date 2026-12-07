@@ -1,5 +1,5 @@
 import type { Point2 } from '../lib/geometry';
-import type { Language } from '../lib/types';
+import type { BoardObdataField, Language } from '../lib/types';
 import type { BoardTheme } from './board-palette';
 import type { BoardScene } from './board-scene';
 import type { BoardPane } from './board-view';
@@ -39,6 +39,8 @@ export interface BoardRenderState {
   readonly selectedPinId: string | null;
   readonly selectedNet: string | null;
   readonly showLabels: boolean;
+  /** Optional second line on component labels, selected from the BVR `.obdata` sidecar. */
+  readonly obdataField?: BoardObdataField | null;
   readonly showConnections: boolean;
   readonly measureMode: boolean;
   /** UI language of the measurement number. */

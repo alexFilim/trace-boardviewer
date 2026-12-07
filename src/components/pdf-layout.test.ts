@@ -78,12 +78,18 @@ describe('rotation math', () => {
 });
 
 describe('zoom', () => {
+  it('supports a typed zoom up to 2400%', () => {
+    expect(MAX_ZOOM).toBe(24);
+    expect(clampZoom(24)).toBe(24);
+    expect(parseZoomInput('2400')).toBe(24);
+  });
+
   it('clamps and steps through nice values in both directions', () => {
     expect(clampZoom(100)).toBe(MAX_ZOOM); expect(clampZoom(0.001)).toBe(MIN_ZOOM); expect(clampZoom(Number.NaN)).toBe(1);
     expect(stepZoom(1, 1)).toBe(1.1); expect(stepZoom(1, -1)).toBe(0.9);
     expect(stepZoom(1.0004, 1)).toBe(1.1);
     expect(stepZoom(0.97, 1)).toBe(1);
-    expect(stepZoom(8, 1)).toBe(MAX_ZOOM); expect(stepZoom(0.1, -1)).toBe(MIN_ZOOM);
+    expect(stepZoom(8, 1)).toBe(12); expect(stepZoom(24, 1)).toBe(MAX_ZOOM); expect(stepZoom(0.1, -1)).toBe(MIN_ZOOM);
     expect(stepZoom(5, -1)).toBe(4);
   });
 

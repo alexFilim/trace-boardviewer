@@ -10,7 +10,7 @@ import SupportVerification from './SupportVerification';
 import type { SupportStatus } from '../lib/types';
 
 /**
- * Support notice: shown at startup and hourly over the ready UI. It is easy to skip and
+ * Support notice: automatic reminders are disabled; the dialog remains manually requestable. It is easy to skip and
  * never gets in the way: "Not now" has the initial focus, so Enter and Esc skip it, and so does a click outside the dialog.
  * A verified support receipt suppresses the reminder for one calendar year. Loading a board (command line, drag and drop) is not affected: the
  * dialog only covers the UI, the board loads in the background.

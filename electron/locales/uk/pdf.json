@@ -19,6 +19,8 @@
   "pdf.toolbar": "Керування переглядачем PDF",
   "pdf.sidebarShow": "Показати бічну панель",
   "pdf.sidebarHide": "Сховати бічну панель",
+  "pdf.showControls": "Керування PDF",
+  "pdf.hideControls": "Згорнути керування PDF",
   "pdf.pageGroup": "Навігація сторінками",
   "pdf.prevPage": "Попередня сторінка",
   "pdf.nextPage": "Наступна сторінка",

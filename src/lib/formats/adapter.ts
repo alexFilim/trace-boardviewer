@@ -125,7 +125,11 @@ export interface ResourceLimits {
 export const DEFAULT_LIMITS: ResourceLimits = Object.freeze({ maxInputBytes: MAX_IMPORT_BYTES, maxTotalBytes: MAX_IMPORT_BYTES, maxComponents: 250_000, maxPins: 1_000_000 });
 
 /** Companion files: every set lists lowercase basenames that belong together in one directory; any member opens the set. */
-export interface CompanionRule { readonly sets: ReadonlyArray<readonly string[]> }
+export interface CompanionRule {
+  readonly sets: ReadonlyArray<readonly string[]>;
+  /** Optional same-stem sidecars, keyed by primary extension (e.g. `.bvr` → `.obdata`). */
+  readonly suffixes?: Readonly<Record<string, readonly string[]>>;
+}
 
 /** Families of the open dialog's secondary filters (plain English, shown verbatim by the native dialog). */
 export const DIALOG_FAMILIES = ['GenCAD', 'Boardview', 'ECAD design', 'Gerber', 'Archive'] as const;

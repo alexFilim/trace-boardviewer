@@ -19,6 +19,8 @@
   "pdf.toolbar": "PDF viewer controls",
   "pdf.sidebarShow": "Show sidebar",
   "pdf.sidebarHide": "Hide sidebar",
+  "pdf.showControls": "PDF controls",
+  "pdf.hideControls": "Collapse PDF controls",
   "pdf.pageGroup": "Page navigation",
   "pdf.prevPage": "Previous page",
   "pdf.nextPage": "Next page",

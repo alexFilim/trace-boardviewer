@@ -36,6 +36,21 @@ function call(channel, ...args) {
 // no listener it answers at once, so a renderer that has not subscribed (yet) never holds the main process up. The
 // request is only ever listened to here.
 const flushListeners = new Set();
+const mcpListeners = new Set();
+ipcRenderer.on('trace:mcp-request', (_event, request) => {
+  if (!request || !Number.isSafeInteger(request.id)) return;
+  const listener = mcpListeners.values().next().value;
+  if (!listener) { ipcRenderer.send('trace:mcp-response', request.id, { error: 'The application view is not ready.' }); return; }
+  Promise.resolve().then(() => listener({ operation: request.operation, args: request.args })).then(
+    value => ipcRenderer.send('trace:mcp-response', request.id, { value }),
+    error => ipcRenderer.send('trace:mcp-response', request.id, { error: error instanceof Error ? error.message : 'The application request failed.' }),
+  );
+});
+function onMcpRequest(listener) {
+  if (typeof listener !== 'function') throw new TypeError('The MCP request listener must be a function.');
+  mcpListeners.add(listener);
+  return () => { mcpListeners.delete(listener); };
+}
 ipcRenderer.on('trace:flush-request', (_event, id) => {
   if (!Number.isSafeInteger(id)) return;
   const pending = [...flushListeners].map((listener) => {
@@ -72,6 +87,7 @@ contextBridge.exposeInMainWorld('traceDesktop', Object.freeze({
   initialBoard: () => call('trace:initial-board'),
   recentBoards: () => call('trace:recent-boards'),
   getSettings: () => call('trace:get-settings'),
+  getMcpInfo: () => call('trace:get-mcp-info'),
   getConfigState: () => call('trace:config-state'),
   saveSettings: (settings) => call('trace:save-settings', settings),
   getNotes: (boardKey) => call('trace:get-notes', boardKey),
@@ -151,4 +167,5 @@ contextBridge.exposeInMainWorld('traceDesktop', Object.freeze({
   // An external open (second instance, open-file) that could not be read: the message, in the application's language.
   onOpenFailed: (listener) => subscribe('trace:open-failed', listener),
   onFlushRequest,
+  onMcpRequest,
 }));

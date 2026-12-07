@@ -3,13 +3,50 @@
  * BVRFile.cpp and BVR3File.cpp (MIT, Copyright (c) 2016 Chloridite and OpenBoardView contributors; see
  * assets/licenses/openboardview-MIT.txt). The code below is original.
  */
-import type { Board, BoardSide, Point } from '../types';
+import type { Board, BoardObdata, BoardSide, Point } from '../types';
 import { BoardFormatError, decodeText, stitchOutlines, type ParseInput, type RawPart, type RawPin } from './common';
 import { assemble, build, decimal, indexOfAscii, integer, MAX_OUTLINE_POINTS, MAX_PARTS, MAX_PINS, reject, scanSections, splitLines, Tally, type Model, type PendingPart, type Nail, type Source } from './bdv';
 
 const BVR_FORMAT = 'BVR raw boardview';
 const MIL = 0.0254;
 const SIGNATURE = 'BVRAW_FORMAT_';
+const OBDATA_FIELD: Readonly<Record<string, keyof BoardObdata>> = { v: 'value', p: 'package', c: 'manufacturer', r: 'rating', m: 'misc', s: 'status' };
+
+/** Optional kicad-boardview `.obdata` sidecar: component metadata is keyed by exact reference designator. */
+function obdataFor(input: ParseInput): Map<string, BoardObdata> {
+  const filename = input.name.replace(/\\/g, '/').split('/').at(-1) ?? input.name;
+  const match = /^(.*)\.bvr$/i.exec(filename);
+  if (!match) return new Map();
+  const wanted = `${match[1]}.obdata`.toLowerCase();
+  const entry = Object.entries(input.companions ?? {}).find(([name]) => name.replace(/\\/g, '/').split('/').at(-1)?.toLowerCase() === wanted);
+  if (!entry) return new Map();
+  let text: string;
+  try { text = decodeText(entry[1]); } catch { return new Map(); }
+  const result = new Map<string, BoardObdata>();
+  let inside = false;
+  for (const raw of text.split(/\r\n|\n|\r/)) {
+    const line = raw.trim();
+    if (line === 'COMPONENTS_DATA_START') { inside = true; continue; }
+    if (line === 'COMPONENTS_DATA_END') break;
+    if (!inside || !line || line.startsWith('#')) continue;
+    const record = /^(\S+)[ \t]+([vpcrms])[ \t]+(.+)$/.exec(line);
+    if (!record || record[3].length > 512 || result.size > 250_000) continue;
+    const field = OBDATA_FIELD[record[2]];
+    const metadata = result.get(record[1]) ?? {};
+    if (metadata[field] === undefined) metadata[field] = record[3].trim();
+    result.set(record[1], metadata);
+  }
+  return result;
+}
+
+function addObdata(board: Board, input: ParseInput): Board {
+  const fields = obdataFor(input);
+  if (!fields.size) return board;
+  return { ...board, components: board.components.map(component => {
+    const obdata = fields.get(component.ref);
+    return obdata ? { ...component, obdata, value: obdata.value ?? component.value, package: obdata.package ?? component.package } : component;
+  }) };
+}
 
 /** The version digits of a "BVRAW_FORMAT_<n>" line (optionally indented, after an optional UTF-8 BOM), or undefined. */
 function version(data: Uint8Array): number | undefined {
@@ -200,7 +237,7 @@ function parseBvr3(input: ParseInput, text: string): Board {
   if (stitched.openChains) tally.extra.push(`${stitched.openChains} OUTLINE_SEGMENTED ${stitched.openChains === 1 ? 'chain does' : 'chains do'} not close and ${stitched.openChains === 1 ? 'is' : 'are'} not drawn.`);
   if (radii) tally.extra.push('BVR3 PIN_RADIUS is applied as the pad radius in mil, like PIN_ORIGIN; OpenBoardView recomputes pad sizes itself, so the unit has not been verified against a vendor file.');
   if (!parts.length) reject(source, undefined, 'no PART_NAME ... PART_END block was found.');
-  return build(input, source, { format, unitsToMm: MIL, parts, pins, outlines: [...loops, ...stitched.loops], warnings: tally.issues() });
+  return addObdata(build(input, source, { format, unitsToMm: MIL, parts, pins, outlines: [...loops, ...stitched.loops], warnings: tally.issues() }), input);
 }
 
 /**

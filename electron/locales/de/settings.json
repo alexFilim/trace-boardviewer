@@ -18,5 +18,11 @@
   "settings.noSandbox.hint": "Wenn Sie „Nicht mehr fragen” gewählt haben, fragt TRACE nicht erneut. Das Zurücknehmen wirkt beim nächsten Start.",
   "settings.noSandbox.saved": "Gespeichert: TRACE fragt nicht erneut",
   "settings.noSandbox.unsaved": "Nicht gespeichert: Die Frage erscheint bei jedem Start ohne Sandbox",
-  "settings.noSandbox.revoke": "Beim nächsten Start wieder fragen"
+  "settings.noSandbox.revoke": "Beim nächsten Start wieder fragen",
+  "settings.mcpTitle": "Codex mit TRACE verbinden",
+  "settings.mcpHint": "Führe diesen Befehl bei geöffnetem TRACE in einem Terminal aus und starte dann deine Codex-Sitzung neu.",
+  "settings.mcpUnavailable": "Der lokale MCP-Server ist nicht verfügbar.",
+  "settings.mcpCopy": "Befehl kopieren",
+  "settings.mcpCopied": "Befehl kopiert",
+  "settings.mcpVerifyHint": "Prüfe die Verbindung mit"
 }

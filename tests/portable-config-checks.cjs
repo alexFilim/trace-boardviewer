@@ -168,10 +168,11 @@ test('payload: the unused @napi-rs/canvas native binary stays out of the Windows
   const exclusion = '!node_modules/@napi-rs/**';
   assert.ok(build.files.includes(exclusion),
     'package.json build.files must exclude @napi-rs: only pdfjs-dist\'s Node-only canvas path refers to it (the renderer is sandboxed), and without the line the host\'s prebuilt .node binary is bundled and unpacked into app.asar.unpacked.');
-  const packageExclusion = '!node_modules/!(fflate)/**/*';
-  assert.deepEqual(build.files.filter((pattern) => pattern.startsWith('!')), [exclusion, packageExclusion], 'the two negations are the whole Windows negation list: @napi-rs and every node_modules package but fflate');
-  assert.ok(build.files.includes('node_modules/fflate/**/*'), 'fflate is included by name');
-  assert.equal(build.files.at(-1), packageExclusion, 'negations come last, after every positive pattern (the order the macOS and Linux files keep, guarded by their drift checks)');
+  const packageExclusion = '!node_modules/!(fflate|@modelcontextprotocol|zod|ajv|ajv-formats|fast-deep-equal|fast-uri|json-schema-traverse|require-from-string|zod-to-json-schema|content-type)/**/*';
+  assert.deepEqual(build.files.filter((pattern) => pattern.startsWith('!')), [exclusion, packageExclusion], 'only @napi-rs and non-allowlisted packages are excluded');
+  const expectedPackages = ['node_modules/fflate/**/*', 'node_modules/@modelcontextprotocol/sdk/**/*', 'node_modules/zod/**/*', 'node_modules/ajv/**/*', 'node_modules/ajv-formats/**/*', 'node_modules/fast-deep-equal/**/*', 'node_modules/fast-uri/**/*', 'node_modules/json-schema-traverse/**/*', 'node_modules/require-from-string/**/*', 'node_modules/zod-to-json-schema/**/*', 'node_modules/content-type/**/*'];
+  assert.deepEqual(build.files.filter(pattern => pattern.startsWith('node_modules/')), expectedPackages, 'only the application libraries and MCP SDK dependency closure are included');
+  assert.equal(build.files.at(-1), packageExclusion, 'negations come last, after every positive pattern');
   for (const key of ['asarUnpack', 'extraResources', 'extraFiles']) {
     assert.ok(!(key in build) && !(key in (build.win ?? {})) && !(key in (build.portable ?? {})), `${key} could bring the binary back: no extra payload beyond build.files`);
   }

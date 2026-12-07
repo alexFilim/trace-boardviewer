@@ -13,8 +13,8 @@ export interface Point { x: number; y: number }
 export interface PageBox extends Size { rotation: number }
 
 export const MIN_ZOOM = 0.1;
-export const MAX_ZOOM = 8;
-export const ZOOM_STEPS: readonly number[] = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 3, 4, 6, 8];
+export const MAX_ZOOM = 24;
+export const ZOOM_STEPS: readonly number[] = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 3, 4, 6, 8, 12, 16, 20, 24];
 
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 export const clampZoom = (zoom: number) => (Number.isFinite(zoom) ? clamp(zoom, MIN_ZOOM, MAX_ZOOM) : 1);

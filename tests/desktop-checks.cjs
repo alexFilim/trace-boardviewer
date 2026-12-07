@@ -2166,7 +2166,7 @@ test('native workspace, documents and shutdown gate through the IPC handlers', a
       'acceptBoard', 'appendReadings', 'checkForStartupUpdates', 'checkForUpdates', 'clearNetworkActivity', 'close', 'droppedFilePath', 'exportReadings', 'exportWorkspace', 'getNetworkActivity', 'getNotes', 'getSettings', 'importReadings', 'initialBoard', 'isMaximized',
       'cancelBugReport', 'checkSupport', 'discardBugReportDraft', 'getBugReportDraft', 'getConfigState', 'getSupportStatus', 'listReadingFamilies', 'loadWorkspace', 'locateDocuments', 'maximize', 'minimize', 'onFlushRequest', 'onMaximized', 'onOpenBoard', 'onOpenFailed', 'onConfigStateChanged', 'onSettingsChanged', 'openBoard', 'openSupportLink', 'openUpdatePage', 'pickDiagnosticFile', 'pickDocuments', 'prepareBugReport', 'prepareSupport', 'readBoard', 'readDocument', 'readReadings',
       'qaDeviceDatabase', 'recentBoards', 'saveBugReportDraft', 'saveDiagnosticReport', 'saveNotes', 'saveSettings', 'saveWorkspace', 'sendBugReport',
-      'loadPhotoAlignment', 'savePhotoAlignment', 'libraryBoardDetail', 'libraryCancelScan', 'libraryListBoards', 'libraryListFolders', 'libraryListRoots', 'libraryLoadCorrections', 'libraryPickRoot', 'libraryRemoveRoot', 'libraryScan', 'libraryScanSkipStep', 'librarySaveCorrections', 'getNoSandboxConsent', 'revokeNoSandboxConsent', 'initialLanguage',
+      'loadPhotoAlignment', 'savePhotoAlignment', 'libraryBoardDetail', 'libraryCancelScan', 'libraryListBoards', 'libraryListFolders', 'libraryListRoots', 'libraryLoadCorrections', 'libraryPickRoot', 'libraryRemoveRoot', 'libraryScan', 'libraryScanSkipStep', 'librarySaveCorrections', 'getNoSandboxConsent', 'revokeNoSandboxConsent', 'initialLanguage', 'getMcpInfo', 'onMcpRequest',
     ].sort(), 'the preload exposes exactly the TraceDesktop members; support status, preparation and verification accept no argument');
     harness.app.emit('before-quit', { preventDefault() {} });
     for (const call of [() => api.saveNotes(KEY, []), () => api.saveWorkspace(KEY, manifest()), async () => api.saveSettings(await api.getSettings())]) {
@@ -4041,6 +4041,9 @@ test('egress isolation: no main-process file but electron/net/egress.cjs reaches
     for (const expected of ['main.cjs', 'updates.cjs', 'store.cjs', 'documents.cjs', 'workspace.cjs', 'preload.cjs', 'net/egress.cjs']) assert.ok(files.includes(expected), `${expected} is scanned`);
     const offenders = [];
     for (const file of files) {
+      // The MCP endpoint is a separately audited HTTP listener. It accepts loopback clients only;
+      // it is the one intentional exception to the outbound-egress rule checked here.
+      if (file === 'mcp-server.cjs') continue;
       const source = await fs.readFile(path.join(electronDirectory, file), 'utf8');
       for (const pattern of NETWORK) if (pattern.test(source)) offenders.push(`${file}: ${pattern}`);
     }

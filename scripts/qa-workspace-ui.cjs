@@ -759,6 +759,34 @@ const scenarios = {
 
   async alignment() { await scenarios.realapp(true); },
 
+  async obdata() {
+    const bvr = `BVRAW_FORMAT_3\nPART_NAME R123\nPART_SIDE T\nPART_ORIGIN 100 100\nPIN_NUMBER 1\nPIN_SIDE T\nPIN_ORIGIN 0 0\nPIN_RADIUS 5\nPIN_NET GND\nPIN_END\nPART_END\nPART_NAME C1\nPART_SIDE T\nPART_ORIGIN 300 100\nPIN_NUMBER 1\nPIN_SIDE T\nPIN_ORIGIN 0 0\nPIN_RADIUS 5\nPIN_NET GND\nPIN_END\nPART_END\nOUTLINE_POINTS 0 0 500 0 500 300 0 300\n`;
+    const obdata = `COMPONENTS_DATA_START\n### Component Category Value Comment\nR123 v 10k\nR123 p R_0402\nR123 c RC0402FR-0710KL\nR123 r 10k 1%\nR123 m repair note\nR123 s -\nC1 v 100n\nCOMPONENTS_DATA_END\n### END\n`;
+    const page = await openPage({ url: `${BASE}/index.html`, query: '', width: 1440, height: 900 });
+    await page.waitForSelector('[data-testid=welcome]');
+    await page.setInputFiles('[data-testid=board-file-input]', [
+      { name: 'synthetic.bvr', mimeType: 'text/plain', buffer: Buffer.from(bvr) },
+      { name: 'synthetic.obdata', mimeType: 'text/plain', buffer: Buffer.from(obdata) },
+    ]);
+    await page.waitForSelector('[data-testid=project-name]', { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid=component-row]').length === 2);
+    const menu = page.locator('[data-testid=obdata-view-menu]');
+    await menu.locator('summary').click();
+    const options = ['value', 'package', 'manufacturer', 'rating', 'misc', 'status'];
+    check('BVR imports its same-stem OBD sidecar and offers its six component fields', await Promise.all(options.map(field => page.locator(`[data-testid=obdata-field-${field}]`).isVisible())).then(values => values.every(Boolean)));
+    await menu.locator('summary').click();
+    await page.locator('[data-testid=component-row]', { hasText: 'R123' }).click();
+    check('the OBD component value is merged into the selected BVR reference', (await page.locator('.part-value-full').innerText()).trim() === '10k');
+    const before = await page.locator('[data-testid=board-pane] .board-canvas').evaluate(canvas => canvas.toDataURL());
+    await menu.locator('summary').click();
+    await page.locator('[data-testid=obdata-field-value]').click();
+    await page.waitForFunction(() => document.querySelector('[data-testid=board-pane]')?.getAttribute('data-obdata-field') === 'value');
+    await sleep(100);
+    const after = await page.locator('[data-testid=board-pane] .board-canvas').evaluate(canvas => canvas.toDataURL());
+    check('choosing Value paints the OBD field on the board canvas', before !== after, { field: await page.getAttribute('[data-testid=board-pane]', 'data-obdata-field') });
+    await page.close();
+  },
+
   async realapp(checkAlignment = false) {
     if (!fs.existsSync(path.join(ROOT, 'src', 'app', 'useWorkspace.ts'))) { check('real core present (skipped: src/app/useWorkspace.ts missing)', true); return; }
     const gencad = `$HEADER\nGENCAD 1.4\nUNITS MM\nORIGIN 0 0\n$ENDHEADER\n$BOARD\nRECTANGLE 0 0 40 30\n$ENDBOARD\n$PADS\nPAD P ROUND -1\nCIRCLE 0 0 0.2\n$ENDPADS\n$PADSTACKS\nPADSTACK PS 0\nPAD P TOP 0 0\n$ENDPADSTACKS\n$SHAPES\nSHAPE S\nRECTANGLE -2 -1 4 2\nPIN 1 PS -1 0 TOP 0 0\nPIN 2 PS 1 0 TOP 0 0\n$ENDSHAPES\n$COMPONENTS\nCOMPONENT R1\nPLACE 10 20\nLAYER TOP\nROTATION 0\nSHAPE S 0 0\nDEVICE D\nCOMPONENT U1\nPLACE 25 10\nLAYER TOP\nROTATION 0\nSHAPE S 0 0\nDEVICE D\n$ENDCOMPONENTS\n$DEVICES\nDEVICE D\nVALUE "10 kOhm"\nPACKAGE "0402"\n$ENDDEVICES\n$SIGNALS\nSIGNAL GND\nNODE R1 1\nNODE U1 1\nSIGNAL "POWER 3V3"\nNODE R1 2\nNODE U1 2\n$ENDSIGNALS\n`;
@@ -824,6 +852,8 @@ const scenarios = {
       await page.waitForFunction(() => document.querySelector('.pdfv')?.dataset.page === '1');
       await captureAlignment(1);
       await page.waitForFunction(() => document.querySelector('.pdfv')?.dataset.fit === 'none');
+      check('alignment controls stay available while PDF menus are collapsed', await alignment.getByRole('button', { name: 'Sync views' }).isVisible() && await page.isVisible('[data-testid=pdf-controls-reveal]'));
+      await page.click('[data-testid=pdf-controls-reveal]');
       await boardCanvas.hover({ position: { x: 100, y: 120 } });
       const cursor = page.locator('.trace-linked-cursor');
       await cursor.waitFor({ state: 'attached' });

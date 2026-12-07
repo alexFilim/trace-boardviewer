@@ -31,8 +31,18 @@ files:
   # Same exclusion as the macOS file: only pdfjs-dist's Node-only canvas path refers to it, and without this line the
   # host's prebuilt .node binary is bundled and unpacked.
   - node_modules/fflate/**/*
+  - node_modules/@modelcontextprotocol/sdk/**/*
+  - node_modules/zod/**/*
+  - node_modules/ajv/**/*
+  - node_modules/ajv-formats/**/*
+  - node_modules/fast-deep-equal/**/*
+  - node_modules/fast-uri/**/*
+  - node_modules/json-schema-traverse/**/*
+  - node_modules/require-from-string/**/*
+  - node_modules/zod-to-json-schema/**/*
+  - node_modules/content-type/**/*
   - '!node_modules/@napi-rs/**'
-  - '!node_modules/!(fflate)/**/*'
+  - '!node_modules/!(fflate|@modelcontextprotocol|zod|ajv|ajv-formats|fast-deep-equal|fast-uri|json-schema-traverse|require-from-string|zod-to-json-schema|content-type)/**/*'
 asar: true
 # Merged into the builder's metadata and into the packaged package.json.
 # desktopName: Electron derives the Wayland app_id and the X11 WM_CLASS from it, so running windows match

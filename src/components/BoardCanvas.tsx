@@ -1,6 +1,6 @@
 import { memo, useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import type { Board, BoardComponent, BoardPin, CanvasStatus, Language, ViewCommand, ViewSide } from '../lib/types';
+import type { Board, BoardComponent, BoardObdataField, BoardPin, CanvasStatus, Language, ViewCommand, ViewSide } from '../lib/types';
 import { createTranslator } from '../lib/i18n';
 import { boundsCenter, clamp, distance, expandBounds, fitView, panBy, zoomAt } from '../lib/geometry';
 import type { Point2, ViewTransform } from '../lib/geometry';
@@ -32,6 +32,7 @@ export interface BoardCanvasProps {
   selectedPinId: string | null;
   selectedNet: string | null;
   showLabels: boolean;
+  obdataField?: BoardObdataField | null;
   showConnections: boolean;
   measureMode: boolean;
   /** `automatic` = issued by the shell on its own (initial fit after a load): applied, but it is not a user change and is never persisted. */
@@ -236,6 +237,7 @@ function BoardCanvas(props: BoardCanvasProps) {
       selectedPinId: current.selectedPinId,
       selectedNet: current.selectedNet,
       showLabels: current.showLabels,
+      obdataField: current.obdataField ?? null,
       showConnections: current.showConnections,
       measureMode: current.measureMode,
       language: current.language,
@@ -360,7 +362,7 @@ function BoardCanvas(props: BoardCanvasProps) {
     requestOverlay(); reportStatus(true);
   }, [props.measureMode, requestOverlay, reportStatus]);
 
-  useEffect(() => { requestDraw(); }, [props.showLabels, props.showConnections, props.theme, props.motion, props.layers, requestDraw]);
+  useEffect(() => { requestDraw(); }, [props.showLabels, props.obdataField, props.showConnections, props.theme, props.motion, props.layers, requestDraw]);
   // A language change only needs the localized measurement label repainted: overlay only, no camera or base redraw.
   useEffect(() => { requestOverlay(); }, [props.language, requestOverlay]);
 

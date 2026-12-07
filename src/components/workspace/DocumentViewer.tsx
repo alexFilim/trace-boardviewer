@@ -78,7 +78,7 @@ function SchematicDocument({ api, doc, chrome }: { api: WorkspaceApi; doc: Docum
     camera={camera} onCameraChange={setCamera} theme={chrome.theme} motion={chrome.motion} compact={chrome.compact} />;
 }
 
-function PdfDocument({ api, doc, chrome, focusNonce }: { api: WorkspaceApi; doc: DocumentRuntime; chrome: ViewerChrome; focusNonce: number }) {
+function PdfDocument({ api, doc, chrome, focusNonce, controlsVisible, onToggleControls }: { api: WorkspaceApi; doc: DocumentRuntime; chrome: ViewerChrome; focusNonce: number; controlsVisible: boolean; onToggleControls?: (visible: boolean) => void }) {
   const { state, actions } = api;
   const id = doc.record.id;
   const [camera, setCamera] = useDocumentCamera(api, id);
@@ -92,7 +92,7 @@ function PdfDocument({ api, doc, chrome, focusNonce }: { api: WorkspaceApi; doc:
   const onProbe = useCallback((regionId: string) => actionsRef.current.activateProbeRegion(id, regionId), [id]);
   const language = useContext(UiContext)?.language;
   if (!doc.pdf) return <StateCard api={api} doc={{ ...doc, status: 'error' }} />;
-  return <PdfViewer session={doc.pdf} camera={camera} onCameraChange={setCamera} theme={chrome.theme} motion={chrome.motion} compact={chrome.compact}
+  return <PdfViewer session={doc.pdf} camera={camera} onCameraChange={setCamera} theme={chrome.theme} motion={chrome.motion} compact={chrome.compact} controlsVisible={controlsVisible} onToggleControls={onToggleControls}
     bookmarks={doc.record.bookmarks} annotations={doc.record.annotations} onBookmarksChange={onBookmarks} onAnnotationsChange={onAnnotations}
     highlights={overlay?.highlights} probeRegions={overlay?.probeRegions} onProbeRegionClick={onProbe} searchQuery={query} onSearchQueryChange={setQuery} focusSearchNonce={focusNonce} navigateNonce={state.probe.nonce} language={language} />;
 }
@@ -131,13 +131,13 @@ function ImageDocument({ api, doc, chrome }: { api: WorkspaceApi; doc: DocumentR
 }
 
 /** The viewer (or the explicit state card) of one document; relink / accept-changed live on the card, never as silent actions. */
-export function DocumentViewer({ api, doc, chrome, focusNonce }: { api: WorkspaceApi; doc: DocumentRuntime; chrome: ViewerChrome; focusNonce: number }) {
+export function DocumentViewer({ api, doc, chrome, focusNonce, pdfControlsVisible = true, onPdfControlsVisibleChange }: { api: WorkspaceApi; doc: DocumentRuntime; chrome: ViewerChrome; focusNonce: number; pdfControlsVisible?: boolean; onPdfControlsVisibleChange?(visible: boolean): void }) {
   const t = useDocumentT();
   // A PDF follows its session (I06 / W-win-viewers-04): `loading` while pdf.js opens it and `error` once it rejected the file. The PDF viewer owns the
   // panels of those two states (opening spinner, "could not be opened" with its code), so the document stays in it instead of switching to the card.
   const ownsState = doc.record.kind === 'pdf' && doc.pdf !== undefined && (doc.status === 'loading' || doc.status === 'error');
   if (doc.status !== 'ready' && !ownsState) return <StateCard api={api} doc={doc} />;
-  const body = doc.record.kind === 'pdf' ? <PdfDocument api={api} doc={doc} chrome={chrome} focusNonce={focusNonce} />
+  const body = doc.record.kind === 'pdf' ? <PdfDocument api={api} doc={doc} chrome={chrome} focusNonce={focusNonce} controlsVisible={pdfControlsVisible} onToggleControls={onPdfControlsVisibleChange} />
     : doc.record.kind === 'image' ? <ImageDocument api={api} doc={doc} chrome={chrome} /> : <SchematicDocument api={api} doc={doc} chrome={chrome} />;
   return <div className="wsp-viewer" data-kind={doc.record.kind} data-testid="document-viewer"><Suspense fallback={<div className="wsp-state" role="status"><LoaderCircle size={24} className="spin wsp-state-icon" /><h2>{t('documents.loadingViewer')}</h2></div>}>{body}</Suspense></div>;
 }

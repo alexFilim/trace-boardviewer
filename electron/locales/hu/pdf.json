@@ -19,6 +19,8 @@
   "pdf.toolbar": "PDF-megjelenítő vezérlői",
   "pdf.sidebarShow": "Oldalsáv megjelenítése",
   "pdf.sidebarHide": "Oldalsáv elrejtése",
+  "pdf.showControls": "PDF-vezérlők",
+  "pdf.hideControls": "PDF-vezérlők összecsukása",
   "pdf.pageGroup": "Oldalnavigáció",
   "pdf.prevPage": "Előző oldal",
   "pdf.nextPage": "Következő oldal",

@@ -1,5 +1,5 @@
 import { AlertCircle, Check, ChevronDown, ChevronRight, FileBox, FileSearch, FolderOpen, KeyRound, LayoutPanelLeft, Maximize2, Moon, Square, Sun } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { KeyRequest } from '../../app/api';
 import { diagnosticSupported } from '../../app/diagnostic-session';
 import { validateKeyText } from '../../app/keys';
@@ -24,9 +24,18 @@ const EXTRA_SHORTCUTS = (mod: string, alt: string, t: Translator): ReadonlyArray
   ['help.shortcutTabs', `${alt} + 1 / 2 / 3`], ['help.shortcutSplit', `${mod} + \\`], ['help.shortcutResize', t('dialogs.shortcutResizeKeys')],
   ['help.shortcutResults', '↑ ↓  ·  Enter'], ['help.shortcutClearSearch', 'Esc'],
 ];
+const MCP_STATUS_COMMAND = ['codex', 'mcp', 'list'].join(' ');
 
 export function SettingsDialog({ settings, onUpdate, onClose, initialFocus }: { settings: AppSettings; onUpdate(next: Partial<AppSettings>): void; onClose(): void; initialFocus?: string }) {
   const { t, language } = useUi();
+  const desktop = currentDesktop();
+  const [mcp, setMcp] = useState<{ running: boolean; command: string | null } | null>(null);
+  const [mcpCopied, setMcpCopied] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (desktop?.getMcpInfo) void desktop.getMcpInfo().then(value => { if (active) setMcp(value); });
+    return () => { active = false; };
+  }, [desktop]);
   // The theme and layout buttons form groups named by their headings (a <label> without a control named nothing).
   const appearanceId = useId(), layoutId = useId();
   return <Modal title={t('settings.title')} closeLabel={t('common.close')} initialFocus={initialFocus} close={onClose} testId="settings-dialog">
@@ -36,7 +45,37 @@ export function SettingsDialog({ settings, onUpdate, onClose, initialFocus }: { 
     <div className="setting-toggles"><label><span><strong>{t('settings.motion')}</strong><small>{t('settings.motionHint')}</small></span><input type="checkbox" role="switch" checked={settings.motion} onChange={e => onUpdate({ motion: e.target.checked })} /></label><label><span><strong>{t('settings.labels')}</strong><small>{t('settings.labelsHint')}</small></span><input type="checkbox" role="switch" checked={settings.showLabels} onChange={e => onUpdate({ showLabels: e.target.checked })} /></label><label><span><strong>{t('settings.connections')}</strong><small>{t('settings.connectionsHint')}</small></span><input type="checkbox" role="switch" checked={settings.showConnections} onChange={e => onUpdate({ showConnections: e.target.checked })} /></label>{updateCheckSupported(currentDesktop()) && <UpdateSettings t={t} checked={settings.updateCheck} onChange={updateCheck => onUpdate({ updateCheck })} />}</div>
     {networkActivitySupported(currentDesktop()) && <NetworkSettings t={t} language={language} settings={settings} />}
     <NoSandboxSettings t={t} />
+    {desktop?.getMcpInfo && <div className="settings-section settings-mcp" data-testid="settings-mcp">
+      <span className="settings-label">{t('settings.mcpTitle')}</span>
+      <p className="settings-hint">{mcp?.running && mcp.command ? t('settings.mcpHint') : t('settings.mcpUnavailable')}</p>
+      {mcp?.command && <><code className="settings-mcp-command">{mcp.command}</code><button type="button" className="outline-button" onClick={() => {
+        void navigator.clipboard.writeText(mcp.command!).then(() => { setMcpCopied(true); setTimeout(() => setMcpCopied(false), 2000); });
+      }}>{mcpCopied ? t('settings.mcpCopied') : t('settings.mcpCopy')}</button></>}
+    </div>}
     <div className="modal-footer"><span className="muted">{t('settings.autosave')}</span><button type="button" className="primary-button" onClick={onClose}><Check size={16} />{t('common.done')}</button></div>
+  </Modal>;
+}
+
+/** Local, copy-ready setup shown from the MCP toolbar icon. */
+export function McpDialog({ onClose }: { onClose(): void }) {
+  const { t } = useUi();
+  const desktop = currentDesktop();
+  const [mcp, setMcp] = useState<{ running: boolean; command: string | null } | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (desktop?.getMcpInfo) void desktop.getMcpInfo().then(value => { if (active) setMcp(value); });
+    return () => { active = false; };
+  }, [desktop]);
+  return <Modal title={t('settings.mcpTitle')} closeLabel={t('common.close')} close={onClose} testId="mcp-dialog">
+    <div className="settings-section settings-mcp" data-testid="mcp-instructions">
+      <p className="settings-hint">{mcp?.running && mcp.command ? t('settings.mcpHint') : t('settings.mcpUnavailable')}</p>
+      {mcp?.command && <><code className="settings-mcp-command" data-testid="mcp-command">{mcp.command}</code><button type="button" className="outline-button" data-testid="mcp-copy" onClick={() => {
+        void navigator.clipboard.writeText(mcp.command!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
+      }}>{copied ? t('settings.mcpCopied') : t('settings.mcpCopy')}</button></>}
+      <div className="mcp-verify"><span>{t('settings.mcpVerifyHint')}</span><code>{MCP_STATUS_COMMAND}</code></div>
+    </div>
+    <div className="modal-footer"><button type="button" className="primary-button" onClick={onClose}><Check size={16} />{t('common.done')}</button></div>
   </Modal>;
 }
 

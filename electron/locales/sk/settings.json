@@ -18,5 +18,11 @@
   "settings.noSandbox.hint": "Ak ste zvolili „Už nepýtať”, TRACE sa znova nepýta. Zrušenie platí od ďalšieho spustenia.",
   "settings.noSandbox.saved": "Uložené: TRACE sa znova nepýta",
   "settings.noSandbox.unsaved": "Neuložené: otázka sa zobrazí pri každom spustení bez sandboxu",
-  "settings.noSandbox.revoke": "Pýtať sa znova pri ďalšom spustení"
+  "settings.noSandbox.revoke": "Pýtať sa znova pri ďalšom spustení",
+  "settings.mcpTitle": "Pripojiť Codex k TRACE",
+  "settings.mcpHint": "Pri otvorenom TRACE spustite tento príkaz v termináli a potom reštartujte reláciu Codex.",
+  "settings.mcpUnavailable": "Lokálny server MCP nie je dostupný.",
+  "settings.mcpCopy": "Kopírovať príkaz",
+  "settings.mcpCopied": "Príkaz skopírovaný",
+  "settings.mcpVerifyHint": "Pripojenie overíte príkazom"
 }
