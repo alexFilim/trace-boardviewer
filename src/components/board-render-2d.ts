@@ -328,7 +328,7 @@ function drawPads(f: Frame2D, caches: SceneCaches): void {
 /** Part references in screen space, upright at any rotation. The selected part's label comes first and is always drawn. */
 function drawLabels(f: Frame2D, stats: { labels: number }): void {
   const { ctx, view, state, palette, width, height } = f;
-  if (!state.showLabels && !state.selectedComponentId) return;
+  if (!state.showLabels && !state.obdataField && !state.selectedComponentId) return;
   f.toScreenSpace();
   const netComponents = f.selection.components;
   const occupied = new Set<string>();
@@ -336,7 +336,11 @@ function drawLabels(f: Frame2D, stats: { labels: number }): void {
   const visit = (part: ScenePart) => {
     const component = part.component;
     const selected = component.id === state.selectedComponentId;
-    if (!selected && (!state.showLabels || drawn >= LABEL_LIMIT)) return;
+    const rawValue = state.obdataField === 'value' ? component.obdata?.value ?? component.value
+      : state.obdataField === 'package' ? component.obdata?.package ?? component.package
+        : state.obdataField ? component.obdata?.[state.obdataField] : undefined;
+    const extra = rawValue?.trim().slice(0, 40) ?? '';
+    if (!selected && ((!state.showLabels && !extra) || drawn >= LABEL_LIMIT)) return;
     const projectedSize = part.extent * view.scale;
     if (!selected && projectedSize < LABEL_MIN_PX) return;
     const screen = f.boardToScreen(part.center);
@@ -344,15 +348,26 @@ function drawLabels(f: Frame2D, stats: { labels: number }): void {
     const cellKey = `${Math.floor(screen.x / LABEL_CELL_WIDTH)}:${Math.floor(screen.y / LABEL_CELL_HEIGHT)}`;
     if (!selected && occupied.has(cellKey)) return;
     occupied.add(cellKey);
-    ctx.font = `600 ${selected ? 13 : 11}px 'IBM Plex Mono', Consolas, monospace`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.globalAlpha = state.selectedNet && !netComponents.has(component.id) && !selected ? 0.62 : 1;
-    const labelWidth = ctx.measureText(component.ref).width;
+    ctx.font = `600 ${selected ? 13 : 11}px 'IBM Plex Mono', Consolas, monospace`;
+    const refWidth = ctx.measureText(component.ref).width;
+    ctx.font = `500 ${selected ? 10 : 9}px 'IBM Plex Mono', Consolas, monospace`;
+    const valueWidth = extra ? ctx.measureText(extra).width : 0;
+    const labelWidth = Math.max(refWidth, valueWidth);
+    const labelHeight = extra ? (selected ? 30 : 26) : (selected ? 20 : 16);
     ctx.fillStyle = palette.labelBacking;
-    ctx.beginPath(); ctx.roundRect(screen.x - labelWidth / 2 - 4, screen.y - (selected ? 10 : 8), labelWidth + 8, selected ? 20 : 16, 3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(screen.x - labelWidth / 2 - 4, screen.y - labelHeight / 2, labelWidth + 8, labelHeight, 3); ctx.fill();
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = palette.labelHalo; ctx.strokeText(component.ref, screen.x, screen.y);
-    ctx.fillStyle = selected ? palette.amber : palette.label; ctx.fillText(component.ref, screen.x, screen.y);
+    ctx.font = `600 ${selected ? 13 : 11}px 'IBM Plex Mono', Consolas, monospace`;
+    const refY = extra ? screen.y - 6 : screen.y;
+    ctx.strokeStyle = palette.labelHalo; ctx.strokeText(component.ref, screen.x, refY);
+    ctx.fillStyle = selected ? palette.amber : palette.label; ctx.fillText(component.ref, screen.x, refY);
+    if (extra) {
+      ctx.font = `500 ${selected ? 10 : 9}px 'IBM Plex Mono', Consolas, monospace`;
+      ctx.strokeStyle = palette.labelHalo; ctx.strokeText(extra, screen.x, screen.y + 7);
+      ctx.fillStyle = selected ? palette.amber : palette.label; ctx.fillText(extra, screen.x, screen.y + 7);
+    }
     drawn++;
   };
   const parts = f.visibleParts;

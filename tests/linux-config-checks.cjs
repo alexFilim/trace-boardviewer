@@ -19,7 +19,7 @@ const rel = (...parts) => path.join(ROOT, ...parts);
 const CONFIG_FILE = 'config/electron-builder.linux.yml';
 const SELF_FILE = 'tests/linux-config-checks.cjs';
 // The only negation the Linux "files" list may add to the package.json list; see the header of the config file.
-const ALLOWED_NEGATIONS = ['!node_modules/@napi-rs/**', '!node_modules/!(fflate)/**/*'];
+const ALLOWED_NEGATIONS = ['!node_modules/@napi-rs/**', '!node_modules/!(fflate|@modelcontextprotocol|zod|ajv|ajv-formats|fast-deep-equal|fast-uri|json-schema-traverse|require-from-string|zod-to-json-schema|content-type)/**/*'];
 const MAINTAINER = 'TRACE Boardviewer <noreply@trace-boardviewer.invalid>';
 const SANDBOX_SWITCH = /--(?:no|disable)[-a-z]*sandbox|ELECTRON_DISABLE_SANDBOX/i;
 
@@ -237,9 +237,12 @@ test('static: the @napi-rs exclusion is safe - no shipped runtime code can requi
     }
   }
   assert.ok(packageJson.dependencies.fflate, 'fflate (required by electron/documents.cjs) is a production dependency and is not excluded');
-  // The packaged code needs exactly one package from node_modules (electron/documents.cjs requires fflate); every other package is cut
-  // by the negation, and fflate is included by its own name before the negations.
-  assert.deepEqual(linuxConfig.files.filter((pattern) => !pattern.startsWith('!') && /fflate/.test(pattern)), ['node_modules/fflate/**/*'], 'fflate is the one node_modules package included, by name');
+  // The MCP server uses the official SDK and its direct runtime dependencies; other node_modules packages stay excluded.
+  assert.deepEqual(linuxConfig.files.filter(pattern => pattern.startsWith('node_modules/')), [
+    'node_modules/fflate/**/*', 'node_modules/@modelcontextprotocol/sdk/**/*', 'node_modules/zod/**/*', 'node_modules/ajv/**/*',
+    'node_modules/ajv-formats/**/*', 'node_modules/fast-deep-equal/**/*', 'node_modules/fast-uri/**/*',
+    'node_modules/json-schema-traverse/**/*', 'node_modules/require-from-string/**/*', 'node_modules/zod-to-json-schema/**/*', 'node_modules/content-type/**/*',
+  ], 'only fflate and the MCP SDK dependency closure are included');
 });
 
 // The pinned builder generates the desktop entries from the config. They are produced here by the builder's own code with a minimal

@@ -1,4 +1,4 @@
-import { Bug, CircuitBoard, Database, SquareSplitHorizontal, Copy, FileBox, FolderOpen, Heart, Languages, Maximize2, Minus, PanelLeft, PanelRight, Settings2, Square, X } from 'lucide-react';
+import { Bug, CircuitBoard, Database, SquareSplitHorizontal, Copy, FileBox, FolderOpen, Heart, Languages, Maximize2, Minus, PanelLeft, PanelRight, Settings2, Square, Workflow, X } from 'lucide-react';
 import { memo, useRef, type KeyboardEvent } from 'react';
 import type { WorkspaceTab } from '../../lib/documents';
 import type { MessageKey, Translator } from '../../lib/i18n';
@@ -22,6 +22,8 @@ export interface TopBarProps {
   onReportBug(): void;
   /** Opens the skippable support dialog (the heart button). */
   onSupport(): void;
+  /** Opens local Codex MCP connection instructions. */
+  onMcp?(): void;
   supportHidden?: boolean;
   /** Opens the device database dialog (the Library entry). Optional: a host without it shows no button. */
   onDevices?(): void;
@@ -58,6 +60,7 @@ export const TopBar = memo(function TopBar(p: TopBarProps) {
       {p.hasBoard && <Tool label={t(p.focusLayout ? 'header.workshopMode' : 'header.focusMode')} shortcut={`${mod} + ${p.focusLayout ? '1' : '2'}`} testId="focus-toggle" active={p.focusLayout} onClick={p.onToggleFocus}>{p.focusLayout ? <PanelLeft size={18} /> : <Maximize2 size={18} />}</Tool>}
       {!p.supportHidden && <Tool label={t(SUPPORT_BUTTON_KEY)} testId="support-button" className="support-heart" onClick={p.onSupport}><Heart size={17} /></Tool>}
       <Tool label={t('support.bug')} testId="report-bug-button" onClick={p.onReportBug}><Bug size={17} /></Tool>
+      {p.desktop?.getMcpInfo && p.onMcp && <Tool label={t('settings.mcpTitle')} testId="mcp-button" onClick={p.onMcp}><Workflow size={17} /></Tool>}
       <Tool label={t('settings.language')} testId="language-button" onClick={() => p.onSettings('#language-select')}><Languages size={17} /></Tool>
       <Tool label={t('header.settings')} testId="settings-button" onClick={() => p.onSettings()}><Settings2 size={17} /></Tool>
     </div>

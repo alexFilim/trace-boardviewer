@@ -1,5 +1,5 @@
-import { AlertTriangle, CircuitBoard, FileQuestion, Link2, Paperclip } from 'lucide-react';
-import { useMemo } from 'react';
+import { AlertTriangle, CircuitBoard, FileQuestion, Link2, Paperclip, SlidersHorizontal } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { DocumentRuntime, WorkspaceApi } from '../../app/api';
 import type { Translator } from '../../lib/i18n';
 import { SchematicOverlayContext } from '../SchematicOverlay';
@@ -86,12 +86,17 @@ export interface DocumentsTabProps { api: WorkspaceApi; selectedId: string | nul
 export function DocumentsTab({ api, selectedId, chrome, layout, focusNonce, onSelect, onAttach, onExport }: DocumentsTabProps) {
   const { t } = useUi();
   const doc = api.state.documents.find(candidate => candidate.record.id === selectedId) ?? api.state.documents[0];
+  const [pdfControlsOpen, setPdfControlsOpen] = useState(false);
+  const pdfControlsVisible = doc?.record.kind !== 'pdf' || pdfControlsOpen;
   // O-45: the shell measures the whole main pane, but the viewer shares it with the document list; the viewer measures its own pane.
   const [paneRef, paneWidth] = useElementWidth<HTMLDivElement>();
   const viewerChrome = useMemo(() => documentPaneCompact(paneWidth) ? { ...chrome, compact: true } : chrome, [chrome, paneWidth]);
   return <section className="wsp-tab wsp-documents" data-layout={layout} aria-label={t('documents.title')} data-testid="documents-tab">
     <DocumentList api={api} selectedId={doc?.record.id ?? null} onSelect={onSelect} onAttach={onAttach} onExport={onExport} layout={layout} />
-    <div className="wsp-tab-body" ref={paneRef}>{doc ? <DocumentViewer key={doc.record.id} api={api} doc={doc} chrome={viewerChrome} focusNonce={focusNonce} /> : <div className="wsp-empty"><FileQuestion size={30} /><p>{t('workspace.emptyPane')}</p></div>}</div>
+    <div className="wsp-tab-body" ref={paneRef}>
+      {doc ? <DocumentViewer key={doc.record.id} api={api} doc={doc} chrome={viewerChrome} focusNonce={focusNonce} pdfControlsVisible={pdfControlsVisible} onPdfControlsVisibleChange={setPdfControlsOpen} /> : <div className="wsp-empty"><FileQuestion size={30} /><p>{t('workspace.emptyPane')}</p></div>}
+      {doc?.record.kind === 'pdf' && !pdfControlsOpen && <div className="pdf-controls-actions"><button type="button" className="pdf-controls-reveal" data-testid="pdf-controls-reveal" onClick={() => setPdfControlsOpen(true)}><SlidersHorizontal size={14} aria-hidden="true" />{t('pdf.showControls')}</button></div>}
+    </div>
   </section>;
 }
 
@@ -100,8 +105,10 @@ export function SplitDocumentPane({ api, selectedId, chrome, focusNonce, onPick,
   const { t } = useUi();
   const docs = api.state.documents;
   const doc = docs.find(candidate => candidate.record.id === selectedId) ?? docs[0];
+  const [pdfControlsOpen, setPdfControlsOpen] = useState(false);
+  const pdfControlsVisible = doc?.record.kind !== 'pdf' || pdfControlsOpen;
   return <section className="wsp-tab wsp-splitdoc" aria-label={t('workspace.documentShown')} data-testid="split-document-pane">
-    <div className="wsp-toolbar">
+    {pdfControlsVisible && <div className="wsp-toolbar">
       <label className="wsp-select"><span className="wsp-visually-hidden">{t('workspace.documentShown')}</span>
         <select value={doc?.record.id ?? ''} disabled={!doc} aria-label={t('workspace.documentShown')} data-testid="split-picker" onChange={e => onPick(e.target.value)}>
           {docs.length === 0 && <option value="">{t('workspace.noDocuments')}</option>}
@@ -109,7 +116,10 @@ export function SplitDocumentPane({ api, selectedId, chrome, focusNonce, onPick,
         </select></label>
       {doc && <StatusChip status={doc.status} />}
       <Tool label={t('workspace.attachDocumentsButton')} testId="split-attach" onClick={onAttach}><Paperclip size={16} /></Tool>
+    </div>}
+    <div className="wsp-tab-body">
+      {doc ? <DocumentViewer key={doc.record.id} api={api} doc={doc} chrome={chrome} focusNonce={focusNonce} pdfControlsVisible={pdfControlsVisible} onPdfControlsVisibleChange={setPdfControlsOpen} /> : <div className="wsp-empty"><FileQuestion size={30} /><p>{t('workspace.emptyPane')}</p></div>}
+      {doc?.record.kind === 'pdf' && !pdfControlsOpen && <div className="pdf-controls-actions"><Tool label={t('workspace.attachDocumentsButton')} testId="split-attach" onClick={onAttach}><Paperclip size={16} /></Tool><button type="button" className="pdf-controls-reveal" data-testid="pdf-controls-reveal" onClick={() => setPdfControlsOpen(true)}><SlidersHorizontal size={14} aria-hidden="true" />{t('pdf.showControls')}</button></div>}
     </div>
-    <div className="wsp-tab-body">{doc ? <DocumentViewer key={doc.record.id} api={api} doc={doc} chrome={chrome} focusNonce={focusNonce} /> : <div className="wsp-empty"><FileQuestion size={30} /><p>{t('workspace.emptyPane')}</p></div>}</div>
   </section>;
 }

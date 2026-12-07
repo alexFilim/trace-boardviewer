@@ -80,6 +80,11 @@
       "board.ict"
     ]
   },
+  "companionSuffixes": {
+    ".bvr": [
+      ".obdata"
+    ]
+  },
   "companionSets": [
     [
       "format.asc",

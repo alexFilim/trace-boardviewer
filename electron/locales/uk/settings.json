@@ -18,5 +18,11 @@
   "settings.noSandbox.hint": "Якщо ви обрали «Більше не питати», TRACE більше не питатиме. Скасування діє з наступного запуску.",
   "settings.noSandbox.saved": "Збережено: TRACE більше не питає",
   "settings.noSandbox.unsaved": "Не збережено: питання з'являється при кожному запуску без пісочниці",
-  "settings.noSandbox.revoke": "Питати знову при наступному запуску"
+  "settings.noSandbox.revoke": "Питати знову при наступному запуску",
+  "settings.mcpTitle": "Підключити Codex до TRACE",
+  "settings.mcpHint": "Коли TRACE відкрито, виконайте цю команду в терміналі, а потім перезапустіть сеанс Codex.",
+  "settings.mcpUnavailable": "Локальний сервер MCP недоступний.",
+  "settings.mcpCopy": "Копіювати команду",
+  "settings.mcpCopied": "Команду скопійовано",
+  "settings.mcpVerifyHint": "Перевірте підключення командою"
 }

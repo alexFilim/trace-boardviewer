@@ -33,8 +33,18 @@ files:
   # Not required at runtime: only pdfjs-dist's Node-only canvas path refers to it and the renderer is sandboxed.
   # Without this line the HOST's prebuilt .node binary is bundled and unpacked (reproduced on Linux).
   - node_modules/fflate/**/*
+  - node_modules/@modelcontextprotocol/sdk/**/*
+  - node_modules/zod/**/*
+  - node_modules/ajv/**/*
+  - node_modules/ajv-formats/**/*
+  - node_modules/fast-deep-equal/**/*
+  - node_modules/fast-uri/**/*
+  - node_modules/json-schema-traverse/**/*
+  - node_modules/require-from-string/**/*
+  - node_modules/zod-to-json-schema/**/*
+  - node_modules/content-type/**/*
   - '!node_modules/@napi-rs/**'
-  - '!node_modules/!(fflate)/**/*'
+  - '!node_modules/!(fflate|@modelcontextprotocol|zod|ajv|ajv-formats|fast-deep-equal|fast-uri|json-schema-traverse|require-from-string|zod-to-json-schema|content-type)/**/*'
 asar: true
 # Electron fuses, flipped in the binary right before signing (app-builder-lib platformPackager.doAddElectronFuses). The same set
 # as the "build" block of package.json (tests/mac-config-checks.cjs keeps them equal) plus the ad-hoc signature reset at the end.

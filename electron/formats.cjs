@@ -45,6 +45,15 @@ const COMPANION_SETS = Object.freeze(companionSets.map((set) => {
   }
   return Object.freeze(names);
 }));
+const companionSuffixes = manifest.companionSuffixes ?? {};
+if (!companionSuffixes || typeof companionSuffixes !== 'object' || Array.isArray(companionSuffixes)) throw new TypeError('formats.json: "companionSuffixes" must be an object.');
+const COMPANION_SUFFIXES = Object.freeze(Object.fromEntries(Object.entries(companionSuffixes).map(([extension, suffixes]) => {
+  if (!/^\.[a-z0-9_]+$/.test(lowercaseName(extension, 'companion suffix extension')) || !Array.isArray(suffixes)) throw new TypeError(`formats.json: invalid companion suffix rule for ${extension}.`);
+  return [extension, Object.freeze(suffixes.map((suffix) => {
+    if (!/^\.[a-z0-9_]+$/.test(lowercaseName(suffix, 'companion suffix'))) throw new TypeError(`formats.json: invalid companion suffix ${suffix}.`);
+    return suffix;
+  }))];
+})));
 
 function isSupportedExtension(filename) {
   if (typeof filename !== 'string') return false;
@@ -57,7 +66,10 @@ function isSupportedExtension(filename) {
 function companionNames(filename, availableNames) {
   if (typeof filename !== 'string') return [];
   const base = path.basename(filename).toLowerCase();
-  if (availableNames && COMPANION_SETS.length) {
+  const extension = path.extname(base);
+  const stem = extension ? base.slice(0, -extension.length) : base;
+  const suffixNames = (COMPANION_SUFFIXES[extension] ?? []).map((suffix) => `${stem}${suffix}`);
+  if (availableNames) {
     const available = new Set(availableNames.map((name) => path.basename(name).toLowerCase()));
     available.add(base);
     let chosen, most = -1;
@@ -66,9 +78,9 @@ function companionNames(filename, availableNames) {
       const present = set.filter((name) => available.has(name)).length;
       if (present > most) { chosen = set; most = present; }
     }
-    return (chosen ?? []).filter((name) => name !== base);
+    return [...new Set([...(chosen ?? []).filter((name) => name !== base), ...suffixNames.filter((name) => available.has(name))])];
   }
-  return [...(COMPANIONS.get(base) ?? [])];
+  return [...new Set([...(COMPANIONS.get(base) ?? []), ...suffixNames])];
 }
 
 // Family names of the optional secondary filters of the open dialog. They are the English ids of the generated manifest; the

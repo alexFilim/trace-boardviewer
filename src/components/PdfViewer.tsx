@@ -689,10 +689,10 @@ function NoteList({ annotations, onOpen, onDelete, t }: { annotations: readonly 
 // ---------------------------------------------------------------------------------------------------------------------
 // Toolbar atoms
 
-function IconButton({ label, onClick, disabled, pressed, children, hint, className }: {
-  label: string; onClick(event: ReactMouseEvent<HTMLButtonElement>): void; disabled?: boolean; pressed?: boolean; children: ReactNode; hint?: string; className?: string;
+function IconButton({ label, onClick, disabled, pressed, children, hint, className, testId }: {
+  label: string; onClick(event: ReactMouseEvent<HTMLButtonElement>): void; disabled?: boolean; pressed?: boolean; children: ReactNode; hint?: string; className?: string; testId?: string;
 }) {
-  return <button type="button" className={className ? `pdfv-btn ${className}` : 'pdfv-btn'} aria-label={label} title={hint ?? label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>{children}</button>;
+  return <button type="button" className={className ? `pdfv-btn ${className}` : 'pdfv-btn'} aria-label={label} title={hint ?? label} aria-pressed={pressed} disabled={disabled} data-testid={testId} onClick={onClick}>{children}</button>;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1287,6 +1287,7 @@ function ReadyViewer(props: PdfViewerProps & { handle: PdfHandle; snapshot: PdfS
       onPointerDownCapture={() => { following.current = false; }}
       onWheelCapture={() => { following.current = false; }}
     >
+      {props.controlsVisible !== false && <>
       <div className="pdfv-toolbar" role="toolbar" aria-label={t('pdf.toolbar')}>
         <div className="pdfv-bar">
           <IconButton label={sidebarOpen ? t('pdf.sidebarHide') : t('pdf.sidebarShow')} pressed={sidebarOpen} onClick={() => setSidebarOpen(open => !open)}><PanelLeft size={16} aria-hidden="true" /></IconButton>
@@ -1338,6 +1339,7 @@ function ReadyViewer(props: PdfViewerProps & { handle: PdfHandle; snapshot: PdfS
             <IconButton label={t('pdf.prevHit')} onClick={() => stepHit(-1)} disabled={hits.length === 0}><ChevronUp size={15} aria-hidden="true" /></IconButton>
             <IconButton label={t('pdf.nextHit')} onClick={() => stepHit(1)} disabled={hits.length === 0}><ChevronDown size={15} aria-hidden="true" /></IconButton>
           </div>
+          {props.onToggleControls && <IconButton label={t('pdf.hideControls')} testId="pdf-controls-collapse" onClick={() => props.onToggleControls?.(false)}><ChevronUp size={16} aria-hidden="true" /></IconButton>}
         </div>
       </div>
       {notices.length ? (
@@ -1351,6 +1353,7 @@ function ReadyViewer(props: PdfViewerProps & { handle: PdfHandle; snapshot: PdfS
           ))}
         </div>
       ) : null}
+      </>}
       <div className="pdfv-body">
         {sidebarOpen ? (
           <aside className="pdfv-sidebar" aria-label={t('pdf.sidebarTabs')}>

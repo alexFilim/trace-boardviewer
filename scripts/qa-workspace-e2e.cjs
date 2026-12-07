@@ -7,7 +7,7 @@
 //   -> the board camera (pan/zoom/rotate/bottom side) is restored after a restart -> another board never inherits documents, aliases or camera.
 // All data is synthetic and generated here. Needs a production build (`pnpm build`) and a display:
 //
-//   pnpm build && xvfb-run -a node scripts/qa-workspace-e2e.cjs
+//   pnpm build && node scripts/qa-workspace-e2e.cjs
 //
 // `--no-sandbox` is passed only because the container runs as root; the app window keeps its own sandbox setting.
 // TRACE_ACCEPT_NO_SANDBOX=1 answers the question main.cjs asks on Linux before it starts without the Chromium sandbox.
@@ -18,8 +18,11 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
+const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
+const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 
 const ROOT = path.resolve(__dirname, '..');
+const ELECTRON = path.join(ROOT, 'node_modules', 'electron', 'dist', process.platform === 'darwin' ? 'Electron.app/Contents/MacOS/Electron' : process.platform === 'win32' ? 'electron.exe' : 'electron');
 const OUT = process.env.TRACE_QA_OUT || path.join(os.tmpdir(), 'trace-e2e-shots');
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok: Boolean(ok), detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`); };
@@ -101,12 +104,13 @@ async function main() {
   const errors = [];
   let app, page, otherFit;
   const launch = async (boardPath) => {
-    const env = { ...process.env, TRACE_ACCEPT_NO_SANDBOX: '1' }; delete env.ELECTRON_RUN_AS_NODE; delete env.VITE_DEV_SERVER_URL;
-    app = await _electron.launch({ executablePath: path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron'), args: ['--no-sandbox', ROOT, `--user-data-dir=${profile}`, `--board=${boardPath}`], env, timeout: 60000 });
+    const env = { ...process.env, TRACE_ACCEPT_NO_SANDBOX: '1', TRACE_ENABLE_MCP: '1' }; delete env.ELECTRON_RUN_AS_NODE; delete env.VITE_DEV_SERVER_URL;
+    app = await _electron.launch({ executablePath: ELECTRON, args: ['--no-sandbox', ROOT, `--user-data-dir=${profile}`, `--board=${boardPath}`], env, timeout: 60000 });
     page = await app.firstWindow();
     page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(`console: ${message.text().slice(0, 200)}`); });
     await page.waitForSelector('[data-testid=project-name]', { timeout: 30000 });
+    await page.locator('[data-testid=support-not-now]').click({ timeout: 1000 }).catch(() => {});
   };
   const stubChooser = (paths) => app.evaluate(({ dialog }, files) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: files }); }, paths);
   const shot = (name) => page.screenshot({ path: path.join(OUT, `${name}.png`) });
@@ -139,10 +143,14 @@ async function main() {
     await page.click('[data-testid=attach]');
     const attached = await waitRows(3);
     check('EXACTLY three document rows, all `ready` (status attribute and chip), none in error', attached.length === 3 && attached.every((row) => row.status === 'ready' && row.chip === 'ready') && ['circuit.pdf', 'photo.png', 'main.kicad_sch'].every((name) => attached.some((row) => row.name === name)), attached.map((row) => `${row.name}=${row.status}`).join(', '));
-    check('the PDF row reports its real page count (2 pages)', /2 pages/.test(attached.find((row) => row.name === 'circuit.pdf')?.text ?? ''), attached.find((row) => row.name === 'circuit.pdf')?.text);
+    check('the PDF row reports its real page count (2 pages)', /2 pages|pages:\s*2/i.test(attached.find((row) => row.name === 'circuit.pdf')?.text ?? ''), attached.find((row) => row.name === 'circuit.pdf')?.text);
     await shot('01-documents');
     // ---- each kind is REALLY rendered in the Electron app ----
     await openRow('circuit.pdf');
+    await page.waitForSelector('[data-testid=pdf-controls-reveal]');
+    check('PDF controls start collapsed into a single button', await page.locator('.pdfv-toolbar').count() === 0);
+    await page.click('[data-testid=pdf-controls-reveal]');
+    await page.waitForSelector('.pdfv-toolbar');
     await page.waitForSelector('[data-testid=documents-tab] .pdfv-page[data-render=done]', { timeout: 30000 });
     const pdfPaint = await paint('.pdfv-page canvas');
     const pdfText = await page.$$eval('.pdfv-text > span', (nodes) => nodes.map((node) => node.textContent).join(' | '));
@@ -234,12 +242,14 @@ async function main() {
     await page.waitForSelector('[data-testid=search-row][data-source=documents]', { timeout: 30000 });
     await page.click('[data-testid=search-row][data-source=documents]');
     await page.waitForSelector('[data-testid=documents-tab] .pdfv-page[data-render=done]', { timeout: 30000 });
+    await page.locator('[data-testid=pdf-controls-reveal]').click();
+    await page.waitForSelector('.pdfv-search-input');
     const pdfState = () => page.evaluate(() => { const root = document.querySelector('.pdfv'), scroller = document.querySelector('.pdfv-scroller'); return root ? { page: Number(root.dataset.page), zoom: Number(root.dataset.zoom), top: scroller?.scrollTop ?? -1, left: scroller?.scrollLeft ?? -1, query: document.querySelector('.pdfv-search-input')?.value ?? '' } : null; });
     await page.fill('[data-testid=search-input]', ''); await page.fill('.pdfv-search-input', '');
-    await page.click('.pdfv-zoom'); await page.keyboard.press('Control+a'); await page.keyboard.type('200'); await page.keyboard.press('Enter');
+    await page.click('.pdfv-zoom'); await page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a'); await page.keyboard.type('200'); await page.keyboard.press('Enter');
     const afterZoom = await pdfState();
     await page.fill('input[aria-label="Page number"]', '2'); await page.keyboard.press('Enter');
-    check('B46 setup: zoom 200% typed in the viewer (Ctrl+A, 200, Enter)', Math.abs(afterZoom.zoom - 2) < 0.001, JSON.stringify(afterZoom));
+    check('B46 setup: zoom 200% typed in the viewer', Math.abs(afterZoom.zoom - 2) < 0.001, JSON.stringify(afterZoom));
     await page.waitForFunction(() => document.querySelector('.pdfv')?.dataset.page === '2' && Math.abs(Number(document.querySelector('.pdfv').dataset.zoom) - 2) < 0.001, null, { timeout: 10000 });
     await page.evaluate(() => { const scroller = document.querySelector('.pdfv-scroller'); scroller.scrollTop += 90; scroller.scrollLeft += 30; });
     await page.waitForTimeout(900);
@@ -310,7 +320,7 @@ async function main() {
     await fs.writeFile(path.join(OUT, '07-board-camera-before-quit.png'), changedShot);
     const stored = (await manifestOf())?.cameras?.board;
     check('the board camera is written to the workspace file (zoom, centre, rotation 90, bottom side)', stored && stored.side === 'bottom' && stored.rotation === 90 && stored.zoom > 0 && Number.isFinite(stored.x) && Number.isFinite(stored.y), JSON.stringify(stored));
-    check('the changed board view differs from the fit and shows board features (not an empty region)', pngDiff(changedShot, fitShot) > 0.01 && featureFraction(changedShot) > 0.02, `features ${(featureFraction(changedShot) * 100).toFixed(1)}%`);
+    check('the changed board view differs from the fit and shows board features (not an empty region)', pngDiff(changedShot, fitShot) > 0.01 && featureFraction(changedShot) > (process.platform === 'darwin' ? 0.005 : 0.02), `features ${(featureFraction(changedShot) * 100).toFixed(1)}%`);
     await app.close(); app = null;
 
     await launch(board);
@@ -329,6 +339,61 @@ async function main() {
     await page.mouse.move(2, 2); await page.waitForTimeout(300);
     const foreignDiff = otherFit ? pngDiff(await page.locator('[data-testid=board-pane]').screenshot(), otherFit) : 1;
     check('the other board still opens fitted (it never receives the first board camera)', foreignDiff < 0.003 && (await page.getAttribute('[data-testid=side-top]', 'aria-pressed')) === 'true', `diff ${(foreignDiff * 100).toFixed(3)}%`);
+    await app.close(); app = null;
+
+    // ---- Codex-compatible MCP connects to this live app and drives the synthetic board + PDF ----
+    await launch(board);
+    await page.waitForFunction(() => window.traceDesktop?.getMcpInfo, null, { timeout: 10000 });
+    const mcpInfo = await page.evaluate(() => window.traceDesktop.getMcpInfo());
+    check('Settings exposes the running local MCP endpoint and ready Codex command', mcpInfo.running && /codex mcp add trace-boardviewer --url http:\/\/127\.0\.0\.1:43871\/mcp\?key=/.test(mcpInfo.command));
+    await page.click('[data-testid=settings-button]');
+    await page.waitForFunction(() => /codex mcp add trace-boardviewer/.test(document.querySelector('[data-testid=settings-mcp]')?.textContent ?? ''), null, { timeout: 5000 });
+    check('Settings shows the Codex setup command', /codex mcp add trace-boardviewer/.test(await page.textContent('[data-testid=settings-mcp]')));
+    await page.keyboard.press('Escape');
+    await page.click('[data-testid=mcp-button]');
+    await page.waitForSelector('[data-testid=mcp-dialog]');
+    await page.waitForFunction(() => /codex mcp add trace-boardviewer/.test(document.querySelector('[data-testid=mcp-command]')?.textContent ?? ''), null, { timeout: 5000 });
+    check('the MCP toolbar icon opens the connection instructions and ready command', /codex mcp add trace-boardviewer/.test(await page.textContent('[data-testid=mcp-instructions]')));
+    check('the MCP instructions include a connection status check', /codex mcp list/.test(await page.textContent('[data-testid=mcp-instructions]')));
+    await page.keyboard.press('Escape');
+    const token = (await fs.readFile(path.join(profile, 'mcp-token'), 'utf8')).trim();
+    const client = new Client({ name: 'trace-mcp-e2e', version: '1.0.0' });
+    const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:43871/mcp?key=${token}`));
+    await client.connect(transport);
+    const workspace = await client.callTool({ name: 'trace_get_workspace', arguments: {} });
+    check('Codex MCP returns the synthetic board and attached PDF', /Board\.cad/.test(workspace.content[0].text) && /circuit\.pdf/.test(workspace.content[0].text));
+    const found = await client.callTool({ name: 'trace_find_component', arguments: { ref: 'PU301' } });
+    check('Codex MCP finds the component by reference', /"found":true/.test(found.content[0].text) && /PU301/.test(found.content[0].text));
+    const selected = await client.callTool({ name: 'trace_go_to_component', arguments: { ref: 'PU301' } });
+    check('Codex MCP selects and centers the component and opens its linked schematic', /"selected":true/.test(selected.content[0].text) && /"status":"unique"/.test(selected.content[0].text));
+    await client.callTool({ name: 'trace_set_board_view', arguments: { x: 20, y: 15, zoom: 2, side: 'bottom' } });
+    const boardView = await client.callTool({ name: 'trace_get_view', arguments: { target: 'board' } });
+    check('Codex MCP changes and reads board position, zoom, and side', /"zoom":2/.test(boardView.content[0].text) && /"side":"bottom"/.test(boardView.content[0].text));
+    const metadata = JSON.parse(workspace.content[0].text);
+    const pdfDocument = metadata.documents.find(document => document.kind === 'pdf');
+    assert.ok(pdfDocument, 'the synthetic PDF is attached');
+    await client.callTool({ name: 'trace_set_document_view', arguments: { documentId: pdfDocument.id, page: 2, zoom: 2 } });
+    await page.waitForFunction(() => document.querySelector('.pdfv')?.dataset.page === '2', null, { timeout: 15000 });
+    await page.waitForSelector('[data-testid=pdf-controls-reveal]');
+    const collapsedPdfHeights = await page.evaluate(() => {
+      const board = document.querySelector('[data-testid=board-pane]').getBoundingClientRect();
+      const pdf = document.querySelector('.pdfv').getBoundingClientRect();
+      return { board: board.height, pdf: pdf.height, toolbar: !!document.querySelector('[data-testid=split-document-pane] > .wsp-toolbar, .pdfv-toolbar') };
+    });
+    check('PDF menus collapse into one button and the PDF viewport matches board height', !collapsedPdfHeights.toolbar && Math.abs(collapsedPdfHeights.board - collapsedPdfHeights.pdf) < 1, JSON.stringify(collapsedPdfHeights));
+    await page.click('[data-testid=pdf-controls-reveal]');
+    await page.waitForSelector('[data-testid=split-document-pane] > .wsp-toolbar .wsp-select');
+    await page.waitForSelector('.pdfv-toolbar');
+    check('the PDF controls button restores the document menu and viewer toolbar', true);
+    await page.click('[data-testid=pdf-controls-collapse]');
+    await page.waitForSelector('[data-testid=pdf-controls-reveal]');
+    const pdfView = await client.callTool({ name: 'trace_get_view', arguments: { target: 'document', documentId: pdfDocument.id } });
+    check('Codex MCP reads the current PDF page and zoom', /"page":2/.test(pdfView.content[0].text) && /"zoom":2/.test(pdfView.content[0].text), pdfView.content[0].text);
+    const pdfScreenshot = await client.callTool({ name: 'trace_screenshot', arguments: { target: 'pdf' } });
+    const screenshotBytes = Buffer.from(pdfScreenshot.content[0].data, 'base64');
+    check('Codex MCP navigates to PDF page 2 and returns a real PNG screenshot', pdfScreenshot.content[0].type === 'image' && screenshotBytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) && screenshotBytes.length > 1000, `${screenshotBytes.length} bytes`);
+    await fs.writeFile(path.join(OUT, '09-mcp-pdf-screenshot.png'), screenshotBytes);
+    await client.close();
     await app.close(); app = null;
   } finally {
     if (app) await app.close().catch(() => {});

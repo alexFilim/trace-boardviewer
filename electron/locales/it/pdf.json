@@ -19,6 +19,8 @@
   "pdf.toolbar": "Comandi del visualizzatore PDF",
   "pdf.sidebarShow": "Mostra la barra laterale",
   "pdf.sidebarHide": "Nascondi la barra laterale",
+  "pdf.showControls": "Comandi PDF",
+  "pdf.hideControls": "Riduci i comandi PDF",
   "pdf.pageGroup": "Navigazione tra le pagine",
   "pdf.prevPage": "Pagina precedente",
   "pdf.nextPage": "Pagina successiva",

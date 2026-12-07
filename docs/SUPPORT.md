@@ -118,7 +118,8 @@ No customer or manufacturer board is included in the repository or the applicati
 - **Notes and limits:**
   - Also validated with open tool-written files: the five Raspberry Pi Pico boardviews (open design) exported by the open-source kicad-boardview plugin. All five open; three were cross-checked against their .kicad_pcb: components, pin counts per component, net names, sides and pin positions agree to the file's 1 mil resolution; the exporter leaves out non-copper and overlapping same-numbered pads.
   - PIN_NUMBER, PIN_NAME and PIN_NET may be empty (fiducials, unconnected pads); a net name may contain blanks. PIN_RADIUS is half the pad's larger dimension in mil in these exports.
-  - Positioned components without pins are retained when this export omits PART_END at the next component; incomplete pin blocks are rejected. The .obdata metadata sidecars (package, value and status per reference) are not read.
+  - A same-stem .obdata sidecar can supply value, package, manufacturer code, rating, misc and status by exact component reference. The view menu can show one field as a second line under each reference.
+  - Positioned components without pins are retained when this export omits PART_END at the next component; incomplete pin blocks are rejected.
   - Other BVRAW_FORMAT_<n> versions are recognized and rejected as unsupported variants.
   - .bv Jet databases use the separate bounded BV reader; unsupported database engines or schemas require a readable export.
   - Positioned pinless component terminators have synthetic regressions. No private sample is distributed.

@@ -37,6 +37,11 @@ export function validateAdapters(entries: ReadonlyArray<readonly [string, Format
       for (const set of adapter.companions?.sets ?? []) {
         if (set.length < 2 || set.some(name => !COMPANION.test(name)) || new Set(set).size !== set.length) throw new Error(`format registry: ${adapter.id} has an invalid companion set.`);
       }
+      for (const [extension, suffixes] of Object.entries(adapter.companions?.suffixes ?? {}) as Array<[string, readonly string[]]>) {
+        if (!EXTENSION.test(extension) || !Array.isArray(suffixes) || suffixes.some(suffix => !EXTENSION.test(suffix)) || new Set(suffixes).size !== suffixes.length) {
+          throw new Error(`format registry: ${adapter.id} has invalid companion suffixes.`);
+        }
+      }
     } else if (adapter.kind !== 'container' || typeof adapter.open !== 'function') throw new Error(`format registry: ${adapter.id} has no parse() or open().`);
     adapters.push(adapter);
   }
@@ -62,6 +67,7 @@ const companionTable = (sets: readonly (readonly string[])[]): Map<string, strin
   return table;
 };
 const COMPANIONS = companionTable(COMPANION_SETS);
+const COMPANION_SUFFIXES: Readonly<Record<string, readonly string[]>> = Object.freeze(Object.assign({}, ...BOARD_ADAPTERS.map(adapter => adapter.companions?.suffixes ?? {}))) as Readonly<Record<string, readonly string[]>>;
 const basename = (name: string, platform?: SourcePlatform): string => sourceBaseName(name, platform).toLowerCase();
 /** Choose among overlapping sets by available fixed names; declaration order breaks ties. Missing siblings remain a parser error. The platform is the one of the names (see source-name.ts). */
 export function selectCompanionSet(sets: readonly (readonly string[])[], name: string, availableNames: readonly string[], platform?: SourcePlatform): readonly string[] | undefined {
@@ -78,13 +84,23 @@ export function selectCompanionSet(sets: readonly (readonly string[])[], name: s
 /** Lowercase basenames of the sidecars that belong to `name` in the same directory ([] for single-file formats). */
 export function companionNames(name: string, availableNames?: readonly string[], platform?: SourcePlatform): string[] {
   const base = basename(name, platform);
-  if (availableNames) return [...selectCompanionSet(COMPANION_SETS, base, availableNames, platform) ?? []].filter(member => member !== base);
-  return [...COMPANIONS.get(base) ?? []];
+  const extension = /\.[^.]+$/.exec(base)?.[0] ?? '';
+  const stem = extension ? base.slice(0, -extension.length) : base;
+  const suffixNames = (COMPANION_SUFFIXES[extension] ?? []).map(suffix => `${stem}${suffix}`);
+  if (availableNames) {
+    const available = new Set(availableNames.map(member => basename(member, platform)));
+    return unique([
+      ...[...selectCompanionSet(COMPANION_SETS, base, availableNames, platform) ?? []].filter(member => member !== base),
+      ...suffixNames.filter(member => available.has(member)),
+    ]);
+  }
+  return unique([...(COMPANIONS.get(base) ?? []), ...suffixNames]);
 }
 
 export interface FormatsManifest {
   extensions: string[];
   companions: Record<string, string[]>;
+  companionSuffixes: Record<string, string[]>;
   /** Ordered sets preserve selection when two fixed outlines share the same pin files. */
   companionSets: string[][];
   /** Secondary filters of the open dialog: every extension belongs to the family of the first adapter (in list order) that declares it. */
@@ -100,6 +116,7 @@ export function buildFormatsManifest(adapters: readonly FormatAdapter[] = ADAPTE
   return {
     extensions,
     companions: Object.fromEntries(companions),
+    companionSuffixes: Object.fromEntries(Object.entries(COMPANION_SUFFIXES).map(([extension, suffixes]) => [extension, [...suffixes]])),
     companionSets,
     families: DIALOG_FAMILIES.map(name => ({ name, extensions: extensions.filter(extension => familyOf.get(extension) === name) })).filter(family => family.extensions.length),
   };

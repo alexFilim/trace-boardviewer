@@ -19,6 +19,8 @@
   "pdf.toolbar": "Sterowanie podglądem PDF",
   "pdf.sidebarShow": "Pokaż pasek boczny",
   "pdf.sidebarHide": "Ukryj pasek boczny",
+  "pdf.showControls": "Sterowanie PDF",
+  "pdf.hideControls": "Zwiń sterowanie PDF",
   "pdf.pageGroup": "Nawigacja po stronach",
   "pdf.prevPage": "Poprzednia strona",
   "pdf.nextPage": "Następna strona",

@@ -18,5 +18,11 @@
   "settings.noSandbox.hint": "Ha a „Ne kérdezd újra” választást kérted, a TRACE nem kérdez rá újra. A visszavonás a következő indításkor lép életbe.",
   "settings.noSandbox.saved": "Mentve: a TRACE nem kérdez rá újra",
   "settings.noSandbox.unsaved": "Nincs mentve: a kérdés minden indításkor megjelenik, ha sandbox nélkül indul",
-  "settings.noSandbox.revoke": "Kérdezzen újra a következő indításkor"
+  "settings.noSandbox.revoke": "Kérdezzen újra a következő indításkor",
+  "settings.mcpTitle": "Codex csatlakoztatása a TRACE-hez",
+  "settings.mcpHint": "Nyitott TRACE mellett futtasd ezt a parancsot egy terminálban, majd indítsd újra a Codex-munkamenetet.",
+  "settings.mcpUnavailable": "A helyi MCP-szerver nem érhető el.",
+  "settings.mcpCopy": "Parancs másolása",
+  "settings.mcpCopied": "Parancs másolva",
+  "settings.mcpVerifyHint": "A kapcsolat ezzel ellenőrizhető:"
 }

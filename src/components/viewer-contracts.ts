@@ -58,6 +58,9 @@ export interface ViewerCommon {
 
 export interface PdfViewerProps extends ViewerCommon {
   session: PdfSession;
+  /** Hides the document toolbar and status notices so the PDF viewport can use the full pane height. */
+  controlsVisible?: boolean;
+  onToggleControls?(visible: boolean): void;
   bookmarks: readonly DocumentBookmark[];
   annotations: readonly DocumentAnnotation[];
   onBookmarksChange(next: DocumentBookmark[]): void;

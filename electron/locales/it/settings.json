@@ -18,5 +18,11 @@
   "settings.noSandbox.hint": "Se hai scelto «Non chiedere più», TRACE non lo chiederà più. La revoca ha effetto al prossimo avvio.",
   "settings.noSandbox.saved": "Salvato: TRACE non chiede più",
   "settings.noSandbox.unsaved": "Non salvato: la domanda appare a ogni avvio senza sandbox",
-  "settings.noSandbox.revoke": "Chiedi di nuovo al prossimo avvio"
+  "settings.noSandbox.revoke": "Chiedi di nuovo al prossimo avvio",
+  "settings.mcpTitle": "Collega Codex a TRACE",
+  "settings.mcpHint": "Con TRACE aperto, esegui questo comando in un terminale e poi riavvia la sessione Codex.",
+  "settings.mcpUnavailable": "Il server MCP locale non è disponibile.",
+  "settings.mcpCopy": "Copia comando",
+  "settings.mcpCopied": "Comando copiato",
+  "settings.mcpVerifyHint": "Verifica la connessione con"
 }

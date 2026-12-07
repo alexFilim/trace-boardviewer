@@ -19,9 +19,11 @@
     "test": "vitest run",
     "test:types": "tsc --noEmit -p tests/tsconfig.json",
     "test:bug-report-main": "node --test tests/bug-report-main-checks.cjs",
+    "test:mcp": "node tests/mcp-server-checks.cjs",
     "fuzz": "node scripts/fuzz-parsers.cjs",
     "fuzz:long": "node scripts/fuzz-parsers.cjs --mode long --minutes 30 --save",
-    "test:desktop": "node --test tests/desktop-checks.cjs tests/store-checks.cjs tests/store-sweep-checks.cjs tests/export-temporaries-checks.cjs tests/workspace-checks.cjs tests/portable-config-checks.cjs tests/portable-isolation-checks.cjs tests/payload-manifest-checks.cjs tests/auto-publish-checks.cjs tests/win-provenance-checks.cjs tests/profile-location-checks.cjs tests/release-notes-checks.cjs tests/build-sidecars-checks.cjs tests/report-loopback-checks.cjs tests/portable-startup-measurement-checks.cjs tests/release-version-checks.cjs tests/support-verification-checks.cjs tests/stable-update-regression-checks.cjs tests/stable-support-regressions.cjs tests/stable-lifecycle-regressions.cjs tests/packaged-functional-qa-checks.cjs tests/packaged-functional-imports-checks.cjs tests/packaged-functional-workspaces-checks.cjs tests/packaged-functional-support-updates-checks.cjs tests/packaged-viewers-fixture-contract-checks.cjs tests/mac-config-checks.cjs tests/linux-config-checks.cjs tests/linux-workflow-checks.cjs tests/library-bridge-checks.cjs tests/library-directory-adapter-checks.cjs tests/bug-report-contract-checks.cjs tests/bug-report-egress-checks.cjs tests/bug-report-observer-checks.cjs tests/bug-report-worker-checks.cjs tests/bug-report-mock-receiver-checks.cjs tests/dist-freshness-checks.cjs tests/release-launch-checks.cjs tests/qa-smoke-workflow-checks.cjs tests/ci-annotate-checks.cjs",    "library:core": "node scripts/library-devices-core.cjs",
+    "test:desktop": "node --test tests/desktop-checks.cjs tests/store-checks.cjs tests/store-sweep-checks.cjs tests/export-temporaries-checks.cjs tests/workspace-checks.cjs tests/portable-config-checks.cjs tests/portable-isolation-checks.cjs tests/payload-manifest-checks.cjs tests/auto-publish-checks.cjs tests/win-provenance-checks.cjs tests/profile-location-checks.cjs tests/release-notes-checks.cjs tests/build-sidecars-checks.cjs tests/report-loopback-checks.cjs tests/portable-startup-measurement-checks.cjs tests/release-version-checks.cjs tests/support-verification-checks.cjs tests/stable-update-regression-checks.cjs tests/stable-support-regressions.cjs tests/stable-lifecycle-regressions.cjs tests/packaged-functional-qa-checks.cjs tests/packaged-functional-imports-checks.cjs tests/packaged-functional-workspaces-checks.cjs tests/packaged-functional-support-updates-checks.cjs tests/packaged-viewers-fixture-contract-checks.cjs tests/mac-config-checks.cjs tests/linux-config-checks.cjs tests/linux-workflow-checks.cjs tests/library-bridge-checks.cjs tests/library-directory-adapter-checks.cjs tests/bug-report-contract-checks.cjs tests/bug-report-egress-checks.cjs tests/bug-report-observer-checks.cjs tests/bug-report-worker-checks.cjs tests/bug-report-mock-receiver-checks.cjs tests/dist-freshness-checks.cjs tests/release-launch-checks.cjs tests/qa-smoke-workflow-checks.cjs tests/ci-annotate-checks.cjs",
+    "library:core": "node scripts/library-devices-core.cjs",
     "library:core:check": "node scripts/library-devices-core.cjs --check",
     "qa:browser": "node scripts/qa-smoke.cjs --browser",
     "qa:electron": "node scripts/qa-smoke.cjs --electron",
@@ -45,12 +47,18 @@
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@fontsource/manrope": "5.3.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "fast-deep-equal": "3.1.3",
+    "fast-uri": "3.1.8",
     "fast-xml-parser": "5.11.2",
     "fflate": "0.8.3",
+    "json-schema-traverse": "1.0.0",
     "lucide-react": "1.52.0",
     "pdfjs-dist": "6.4.299",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "require-from-string": "2.0.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tesseract.js-data/eng": "1.0.0",
@@ -85,8 +93,18 @@
       "LICENSE",
       "THIRD_PARTY_NOTICES.md",
       "node_modules/fflate/**/*",
+      "node_modules/@modelcontextprotocol/sdk/**/*",
+      "node_modules/zod/**/*",
+      "node_modules/ajv/**/*",
+      "node_modules/ajv-formats/**/*",
+      "node_modules/fast-deep-equal/**/*",
+      "node_modules/fast-uri/**/*",
+      "node_modules/json-schema-traverse/**/*",
+      "node_modules/require-from-string/**/*",
+      "node_modules/zod-to-json-schema/**/*",
+      "node_modules/content-type/**/*",
       "!node_modules/@napi-rs/**",
-      "!node_modules/!(fflate)/**/*"
+      "!node_modules/!(fflate|@modelcontextprotocol|zod|ajv|ajv-formats|fast-deep-equal|fast-uri|json-schema-traverse|require-from-string|zod-to-json-schema|content-type)/**/*"
     ],
     "asar": true,
     "electronFuses": {

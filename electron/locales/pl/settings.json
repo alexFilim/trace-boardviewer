@@ -18,5 +18,11 @@
   "settings.noSandbox.hint": "Jeśli wybrano „Nie pytaj ponownie”, TRACE nie będzie pytać ponownie. Cofnięcie działa od następnego uruchomienia.",
   "settings.noSandbox.saved": "Zapisano: TRACE nie pyta ponownie",
   "settings.noSandbox.unsaved": "Niezapisane: pytanie pojawia się przy każdym uruchomieniu bez piaskownicy",
-  "settings.noSandbox.revoke": "Pytaj ponownie przy następnym uruchomieniu"
+  "settings.noSandbox.revoke": "Pytaj ponownie przy następnym uruchomieniu",
+  "settings.mcpTitle": "Połącz Codex z TRACE",
+  "settings.mcpHint": "Przy otwartym TRACE uruchom tę komendę w terminalu, a następnie uruchom ponownie sesję Codex.",
+  "settings.mcpUnavailable": "Lokalny serwer MCP jest niedostępny.",
+  "settings.mcpCopy": "Kopiuj komendę",
+  "settings.mcpCopied": "Skopiowano komendę",
+  "settings.mcpVerifyHint": "Sprawdź połączenie poleceniem"
 }

@@ -23,7 +23,7 @@ import { parseBoardCamera } from '../board-camera';
 import type { ViewerCamera, ViewerRotation } from '../viewer-contracts';
 import { BoardPane } from './BoardPane';
 import DiagnosticDialog from '../DiagnosticDialog';
-import { HelpDialog, InfoDialog, KeyDialog, RecentsDialog, SettingsDialog } from './Dialogs';
+import { HelpDialog, InfoDialog, KeyDialog, McpDialog, RecentsDialog, SettingsDialog } from './Dialogs';
 import { ExportDialog } from './ExportDialog';
 import { DevicesDialog } from '../library/DevicesDialog';
 import { windowDevicePort } from '../../lib/library/devices/bridge-port';
@@ -55,7 +55,7 @@ import './workspace.css';
 
 const isBoardName = (name: string) => { const dot = name.lastIndexOf('.'); return dot >= 0 && SUPPORTED_EXTENSIONS.includes(name.slice(dot).toLowerCase()); };
 const NARROW_PANE = 760, AUTO_COLLAPSE_WIDTH = 1280;
-type ModalName = 'settings' | 'help' | 'diagnostic' | 'recents' | 'info' | 'export' | 'link' | 'notes' | 'devices' | 'bug-report' | null;
+type ModalName = 'settings' | 'mcp' | 'help' | 'diagnostic' | 'recents' | 'info' | 'export' | 'link' | 'notes' | 'devices' | 'bug-report' | null;
 const NO_ALIASES: WorkspaceAliases = { refs: {}, nets: {} };
 interface LocalToast { id: number; kind: 'info' | 'success' | 'error'; message: Message }
 
@@ -222,6 +222,7 @@ export default function Shell({ api }: { api: WorkspaceApi }) {
   const onToggleFocus = useCallback(() => update({ layout: settingsRef.current.layout === 'focus' ? 'workshop' : 'focus' }), [update, settingsRef]);
   const onPanels = useCallback((which: 'left' | 'right') => setPanelPref(p => ({ ...p, [which]: !(p[which] ?? !panelsCollapsedRef.current) })), []);
   const stateRef = useRef(state); stateRef.current = state;
+  const sideRef = useRef(side); sideRef.current = side;
   const toggleSplit = useCallback(() => {
     const current = stateRef.current;
     const enabled = !current.split.enabled;
@@ -250,6 +251,110 @@ export default function Shell({ api }: { api: WorkspaceApi }) {
     actionsRef.current.setCamera(documentId, { ...actionsRef.current.cameraOf(documentId), page });
     reveal('document', documentId);
   }, [reveal]);
+  const handleMcpRequest = useCallback(async ({ operation, args }: { operation: string; args: Record<string, unknown> }) => {
+    const current = stateRef.current;
+    const componentMatches = (ref: string) => {
+      const index = stateRef.current.boardIndex;
+      if (!index) return [];
+      const exact = index.byRef.get(ref);
+      if (exact) return [...exact];
+      return (index.refsByFold.get(ref.toLocaleLowerCase('en-US')) ?? []).flatMap(key => [...(index.byRef.get(key) ?? [])]);
+    };
+    if (operation === 'get_workspace') {
+      const board = current.board;
+      const box = board?.bounds;
+      return {
+        board: board ? { name: current.import.file?.name ?? board.name, format: board.format, units: board.units,
+          size: box ? { width: box.maxX - box.minX, height: box.maxY - box.minY } : null,
+          components: board.components.length, pins: board.pins.length, nets: board.nets.length,
+          selectedRef: current.selection.componentId ? current.boardIndex?.componentById.get(current.selection.componentId)?.ref ?? null : null } : null,
+        documents: current.documents.map(doc => ({ id: doc.record.id, name: doc.record.name, kind: doc.record.kind, status: doc.status,
+          ...(doc.record.kind === 'pdf' && doc.pdf ? { pages: doc.pdf.getSnapshot().pageCount } : {}) })),
+        activeTab: current.activeTab, split: current.split.enabled,
+      };
+    }
+    if (operation === 'find_component' || operation === 'go_to_component') {
+      if (!current.board) throw new Error('NO_BOARD_OPEN');
+      const ref = String(args.ref ?? '').trim();
+      const matches = componentMatches(ref);
+      const parts = matches.map(component => ({ id: component.id, ref: component.ref, value: component.value, package: component.package,
+        x: component.position.x, y: component.position.y, side: component.side, rotation: component.rotation }));
+      if (operation === 'find_component') return { found: matches.length > 0, count: matches.length, matches: parts };
+      if (matches.length !== 1) return { found: matches.length > 0, count: matches.length, matches: parts, selected: false, reason: matches.length ? 'AMBIGUOUS_REFERENCE' : 'COMPONENT_NOT_FOUND' };
+      actionsRef.current.setSplit({ enabled: false });
+      actionsRef.current.setActiveTab('board');
+      actionsRef.current.selectComponent(matches[0].id, { center: true, origin: 'search' });
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const mapping = stateRef.current.probe.schematicMapping;
+      const linked = mapping?.status === 'unique' ? mapping.candidates[0] : null;
+      if (linked) actionsRef.current.setSplit({ enabled: true, right: { kind: 'schematic', id: linked.documentId } });
+      return { found: true, selected: true, component: parts[0], schematic: mapping ? { status: mapping.status, ...(linked ? { documentId: linked.documentId, ref: linked.ref } : {}) } : null };
+    }
+    if (operation === 'get_view') {
+      if (args.target === 'board') {
+        if (!current.board) throw new Error('NO_BOARD_OPEN');
+        return { ...api.statusStore.getSnapshot(), ...actionsRef.current.cameraOf('board'), side: sideRef.current };
+      }
+      const id = String(args.documentId ?? '');
+      const doc = current.documents.find(item => item.record.id === id);
+      if (!doc) throw new Error('DOCUMENT_NOT_ATTACHED');
+      const selectedDocId = current.split.enabled ? current.split.right?.id : current.activeTab === 'documents' ? current.split.right?.id ?? current.documents[0]?.record.id : null;
+      const pdf = doc.record.kind === 'pdf' && selectedDocId === id ? document.querySelector<HTMLElement>('.pdfv') : null;
+      if (pdf?.dataset.page && pdf.dataset.zoom) return { documentId: id, page: Number(pdf.dataset.page), zoom: Number(pdf.dataset.zoom), rotation: Number(pdf.dataset.rotation), fit: pdf.dataset.fit };
+      return { documentId: id, ...actionsRef.current.cameraOf(id) };
+    }
+    if (operation === 'set_board_view') {
+      if (!current.board) throw new Error('NO_BOARD_OPEN');
+      const view = api.statusStore.getSnapshot();
+      const next: ViewerCamera & { side: ViewSide } = { zoom: Number(args.zoom ?? view.zoom), x: Number(args.x ?? view.x), y: Number(args.y ?? view.y), rotation: view.rotation as ViewerRotation,
+        side: (args.side === 'top' || args.side === 'bottom' ? args.side : sideRef.current) };
+      actionsRef.current.setCamera('board', next);
+      setSide(next.side);
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return next;
+    }
+    if (operation === 'set_document_view') {
+      const id = String(args.documentId ?? '');
+      const doc = current.documents.find(item => item.record.id === id);
+      if (!doc) throw new Error('DOCUMENT_NOT_ATTACHED');
+      const camera = actionsRef.current.cameraOf(id);
+      const pageCount = doc.record.kind === 'pdf' ? doc.pdf?.getSnapshot().pageCount ?? 0 : 0;
+      const page = args.page === undefined ? camera.page : Number(args.page);
+      if (args.page !== undefined && (doc.record.kind !== 'pdf' || !pageCount || page! > pageCount)) throw new Error('PDF_PAGE_OUT_OF_RANGE');
+      const nextCamera = { ...camera, ...(page !== undefined ? { page } : {}), ...(args.zoom !== undefined ? { zoom: Number(args.zoom), fit: 'none' as const } : {}) };
+      if (args.page !== undefined) { delete nextCamera.x; delete nextCamera.y; }
+      actionsRef.current.setCamera(id, nextCamera);
+      const kind = doc.record.kind === 'schematic' ? 'schematic' : 'document';
+      actionsRef.current.setSplit({ right: { kind, id } });
+      if (!stateRef.current.split.enabled) actionsRef.current.setActiveTab(kind === 'schematic' ? 'schematic' : 'documents');
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return { documentId: id, ...(page !== undefined ? { page } : {}), ...(args.zoom !== undefined ? { zoom: Number(args.zoom) } : {}) };
+    }
+    if (operation === 'screenshot') {
+      const selectors: Record<string, string> = { window: 'body', board: '[data-testid="board-pane"]', documents: '[data-testid="documents-tab"], [data-testid="split-document-pane"]', pdf: '.pdfv', schematic: '.schv' };
+      const element = document.querySelector<HTMLElement>(selectors[String(args.target)] ?? '');
+      if (!element) throw new Error('PANEL_NOT_VISIBLE');
+      if (args.target === 'pdf') {
+        const pdfRoot = element;
+        const visiblePage = () => {
+          const page = Number(pdfRoot.dataset.page);
+          return Number.isSafeInteger(page) && document.querySelector(`.pdfv-page[data-page="${page}"][data-render="done"]`);
+        };
+        const deadline = Date.now() + 10000;
+        while (!visiblePage()) {
+          if (Date.now() >= deadline) throw new Error('PDF_PAGE_RENDER_TIMEOUT');
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+      }
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const rect = element.getBoundingClientRect();
+      const x = Math.max(0, rect.left), y = Math.max(0, rect.top), right = Math.min(window.innerWidth, rect.right), bottom = Math.min(window.innerHeight, rect.bottom);
+      if (right <= x || bottom <= y) throw new Error('PANEL_OUTSIDE_WINDOW');
+      return { rect: { x, y, width: right - x, height: bottom - y } };
+    }
+    throw new Error('MCP_OPERATION_UNKNOWN');
+  }, []);
+  useEffect(() => window.traceDesktop?.onMcpRequest?.(handleMcpRequest), [handleMcpRequest]);
   // A search row that opens a document or schematic also makes it the selected one (split.right is the persisted selection).
   const onSearchActivated = useCallback((row: SearchRow) => {
     if (row.source === 'documents') reveal('document', row.documentId);
@@ -372,7 +477,7 @@ export default function Shell({ api }: { api: WorkspaceApi }) {
       <input ref={docInput} className="hidden-input" type="file" multiple aria-label={t('documents.attachDocuments')} data-testid="document-file-input" onChange={e => pickedFiles(e.target, files => actions.attachFiles(files))} />
       <Probe id="shell"><TopBar t={t} hasBoard={!!board} boardName={board?.name || t('board.unnamed')} format={board?.format ?? ''} fileName={state.import.file?.name ?? ''} filePath={state.import.file?.path ?? ''} componentCount={counts.components} layoutName={layoutName}
         activeTab={activeTab} splitEnabled={split.enabled} documentCount={documents.length} schematicCount={documents.filter(d => d.record.kind === 'schematic').length} focusLayout={focusLayout} leftOpen={panels.left} rightOpen={panels.right} maximized={maximized} desktop={desktop}
-        onTab={onTab} onSplit={toggleSplit} onOpen={open} onHome={onHome} onToggleFocus={onToggleFocus} onSettings={openSettings} onPanels={onPanels} onReportBug={reportBug} onSupport={openSupportPage} onDevices={deviceDatabaseVisible(desktop?.qaDeviceDatabase) ? () => setModal('devices') : undefined} supportHidden={!support.ready || support.active} /></Probe>
+        onTab={onTab} onSplit={toggleSplit} onOpen={open} onHome={onHome} onToggleFocus={onToggleFocus} onSettings={openSettings} onMcp={() => setModal('mcp')} onPanels={onPanels} onReportBug={reportBug} onSupport={openSupportPage} onDevices={deviceDatabaseVisible(desktop?.qaDeviceDatabase) ? () => setModal('devices') : undefined} supportHidden={!support.ready || support.active} /></Probe>
       <ConfigNotice t={t} />
       <UpdateNotice enabled={settings.updateCheck} asked={settings.updateCheckAsked} ready={ready} after={supportSettled} t={t} onOpenFailed={onUpdateOpenFailed} onAnswer={onUpdateAnswer} />
       {board ? <>
@@ -385,6 +490,7 @@ export default function Shell({ api }: { api: WorkspaceApi }) {
       </> : <Welcome recents={state.import.recents} onOpen={open} onRecent={path => void actions.openRecent(path)} onHelp={() => setModal('help')} />}
 
       {modal === 'settings' && <SettingsDialog settings={settings} onUpdate={update} onClose={closeModal} initialFocus={settingsFocus.current} />}
+      {modal === 'mcp' && <McpDialog onClose={closeModal} />}
       {modal === 'help' && <HelpDialog onClose={closeModal} onDiagnostic={() => setModal('diagnostic')} />}
       {modal === 'bug-report' && <BugReportDialog t={t} desktop={desktop} surface={reportSurface} lastImport={state.import.reportContext ?? null} onClose={closeModal} />}
       {modal === 'diagnostic' && <DiagnosticDialog onClose={closeModal} />}

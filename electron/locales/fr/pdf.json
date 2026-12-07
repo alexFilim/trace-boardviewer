@@ -19,6 +19,8 @@
   "pdf.toolbar": "Commandes de la visionneuse PDF",
   "pdf.sidebarShow": "Afficher le panneau latéral",
   "pdf.sidebarHide": "Masquer le panneau latéral",
+  "pdf.showControls": "Commandes PDF",
+  "pdf.hideControls": "Réduire les commandes PDF",
   "pdf.pageGroup": "Navigation entre les pages",
   "pdf.prevPage": "Page précédente",
   "pdf.nextPage": "Page suivante",

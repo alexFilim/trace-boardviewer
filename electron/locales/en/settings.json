@@ -18,5 +18,11 @@
   "settings.noSandbox.hint": "If you chose “Do not ask again”, TRACE does not ask again. Taking it back takes effect at the next start.",
   "settings.noSandbox.saved": "Saved: TRACE does not ask again",
   "settings.noSandbox.unsaved": "Not saved: the question appears at each start without the sandbox",
-  "settings.noSandbox.revoke": "Ask again at the next start"
+  "settings.noSandbox.revoke": "Ask again at the next start",
+  "settings.mcpTitle": "Connect Codex to TRACE",
+  "settings.mcpHint": "With TRACE open, run this command in a terminal, then restart your Codex session.",
+  "settings.mcpUnavailable": "The local MCP server is unavailable.",
+  "settings.mcpCopy": "Copy command",
+  "settings.mcpCopied": "Command copied",
+  "settings.mcpVerifyHint": "Check the connection with"
 }
